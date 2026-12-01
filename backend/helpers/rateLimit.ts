@@ -29,6 +29,20 @@ const RENDER_LIMIT: RateLimitPolicy = {
 }
 
 /**
+ * The limit on exporting a page to a file.
+ *
+ * Not configurable, for the same reason as the render limit: it protects the host. An export holds a
+ * browser tab for a few seconds and the model runs only two at once (`models/pageExport.ts`), so this
+ * only keeps one reader from queueing everybody else out. Twenty in five minutes is more than a person
+ * downloading pages one at a time gets through.
+ */
+const EXPORT_LIMIT: RateLimitPolicy = {
+  max: 20,
+  windowSeconds: 300,
+  banSeconds: 300
+}
+
+/**
  * The configured policy.
  *
  * Every field falls back on its own, so one unusable value leaves the rest of the limit standing
@@ -114,5 +128,31 @@ export async function limitRenders(req: FastifyRequest, reply: FastifyReply): Pr
   reply.header('Retry-After', String(verdict.retryAfter))
   return reply.tooManyRequests(
     `Too many render requests. Try again in ${Math.ceil(verdict.retryAfter / 60)} minute(s).`
+  )
+}
+
+/**
+ * Refuse a request to export a page once a client has made too many.
+ *
+ * A per-route `preHandler` hook like `limitRenders`, and counted the same way: per user where there is
+ * one, otherwise per address — a guest may export a page the guests group can read.
+ */
+export async function limitExports(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  if ((req.apiKey?.permissions ?? req.session?.permissions)?.includes('manage:system')) {
+    return
+  }
+  const verdict = await WIKI.models.rateLimits.consume(
+    `export:${requestUserId(req) ?? req.ip}`,
+    EXPORT_LIMIT
+  )
+  if (verdict.allowed) {
+    return
+  }
+  WIKI.logger.debug(
+    `Rate limit: refused ${req.method} ${req.url} from ${req.ip}, ${verdict.retryAfter}s left of its ban.`
+  )
+  reply.header('Retry-After', String(verdict.retryAfter))
+  return reply.tooManyRequests(
+    `Too many export requests. Try again in ${Math.ceil(verdict.retryAfter / 60)} minute(s).`
   )
 }

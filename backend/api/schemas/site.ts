@@ -566,6 +566,11 @@ export async function registerSchemas(app: FastifyInstance): Promise<void> {
           showPrintBtn: {
             type: 'boolean'
           },
+          showExportBtn: {
+            type: 'boolean',
+            description:
+              'Offer an Export menu in the page header, to download the page as a PDF or a Word document.'
+          },
           showPageProgress: {
             type: 'boolean',
             description:

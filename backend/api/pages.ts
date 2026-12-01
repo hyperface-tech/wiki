@@ -1,3 +1,4 @@
+import { buffer } from 'node:stream/consumers'
 import { validate as uuidValidate } from 'uuid'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { Page, PageActor, PageInput, PageLocaleRelation } from '../models/pages.ts'
@@ -13,8 +14,22 @@ import { audit } from '../helpers/audit.ts'
 import { effectiveMaintenance } from '../helpers/maintenance.ts'
 import { requestUserId } from '../helpers/requester.ts'
 import { maySeeUnpublished, maySeeUnpublishedAnywhere } from '../helpers/publishing.ts'
-import { generatePathHash, normalizePagePath, pagePathToWrite } from '../helpers/common.ts'
-import { limitAuthAttempts, limitRenders } from '../helpers/rateLimit.ts'
+import {
+  attachmentDisposition,
+  generatePathHash,
+  normalizePagePath,
+  originOf,
+  pagePathToWrite
+} from '../helpers/common.ts'
+import { mayReadAsset } from '../helpers/assetAccess.ts'
+import { limitAuthAttempts, limitExports, limitRenders } from '../helpers/rateLimit.ts'
+import {
+  EXPORT_FILE_TYPES,
+  EXPORT_FORMATS,
+  EXPORT_RESOURCE_LIMIT,
+  type ExportFormat,
+  type ExportResource
+} from '../models/pageExport.ts'
 
 /** Comma-separated query lists, which is how the browser sends a multi-valued filter here. */
 function splitList(value?: string): string[] {
@@ -313,6 +328,60 @@ async function loadReadablePage(req: FastifyRequest, siteId: string, pageId: str
     return null
   }
   return page
+}
+
+/**
+ * A file of this wiki that an exported page shows, read as this requester may read it.
+ *
+ * Only `/_files/…` is answered: that is how a page points at an upload, and `mayReadAsset` is the
+ * question `/_files` itself asks, so a picture the reader could not open in the wiki is missing from
+ * the file as well. Anything else on the wiki's own origin is no file of a page's.
+ */
+async function readFileForExport(
+  req: FastifyRequest,
+  siteId: string,
+  url: URL
+): Promise<ExportResource | null> {
+  if (!url.pathname.startsWith('/_files/')) {
+    return null
+  }
+  let filePath: string
+  try {
+    filePath = decodeURIComponent(url.pathname.slice('/_files/'.length))
+  } catch {
+    return null
+  }
+  const asset = await WIKI.models.assets.resolveAssetPath(siteId, filePath)
+  if (!asset || !mayReadAsset(req, siteId, asset)) {
+    return null
+  }
+  const content = await WIKI.models.assets.readContent(asset)
+  if (!content) {
+    return null
+  }
+  if (content.size > EXPORT_RESOURCE_LIMIT) {
+    if (!Buffer.isBuffer(content.body)) {
+      content.body.destroy()
+    }
+    return null
+  }
+  const body = Buffer.isBuffer(content.body) ? content.body : await buffer(content.body)
+  return { body, type: asset.mimeType }
+}
+
+/**
+ * A page title as the name of a file: without the characters a file system will not take, and not so
+ * long that one refuses it. `attachmentDisposition` takes care of the rest.
+ */
+function exportFileName(title: string): string {
+  const name = title
+    // oxlint-disable-next-line no-control-regex -- matching control characters is the point
+    .replaceAll(/[\\/:*?"<>|\u0000-\u001f]+/gu, ' ')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 120)
+    .trim()
+  return name || 'page'
 }
 
 /**
@@ -970,6 +1039,85 @@ async function routes(app: FastifyInstance) {
         isLocked: page.isLocked,
         render: page.render
       }
+    }
+  )
+
+  /**
+   * EXPORT PAGE
+   *
+   * No route-level permissions: what governs it is `read:pages` on the page, and `read:assets` on
+   * each file it shows, both asked here — see `loadReadablePage` and `readFileForExport`.
+   */
+  app.get<{
+    Params: { siteId: string; pageId: string }
+    Querystring: { format: ExportFormat }
+  }>(
+    '/sites/:siteId/pages/:pageId/export',
+    {
+      config: {
+        scope: 'pages'
+      },
+      preHandler: limitExports,
+      schema: {
+        summary: 'Export a page as a PDF or a Word document',
+        description:
+          "The page's title and content as a file to download — no header, sidebar, table of contents or comments — made on the server from the page's stored render: a PDF printed by the headless browser of the Puppeteer extension, or a Word document written by Pandoc. Answers 503 where the extension a format needs is not installed.\n\nThe requester's own access decides what is in it, exactly as it would if they opened the page: a page they may not read is a 404, a password-protected one is refused until this session has unlocked it, and a picture they may not read (`read:assets`) is left out. Pictures from elsewhere are fetched from the public internet only. Diagrams are drawn as they are in the reading view; other blocks come out as they do for a reader with JavaScript off.\n\nRate limited per user, and at most a couple run at once on an instance: more than that wait their turn, and past a short queue the answer is 503.",
+        tags: ['Pages'],
+        params: pageIdParam,
+        querystring: {
+          type: 'object',
+          required: ['format'],
+          properties: {
+            format: {
+              type: 'string',
+              enum: [...EXPORT_FORMATS],
+              description: '`pdf`, or `docx` for Word.'
+            }
+          }
+        },
+        response: {
+          200: {
+            description: 'The file, as an attachment named after the page title',
+            content: Object.fromEntries(
+              EXPORT_FORMATS.map((format) => [
+                EXPORT_FILE_TYPES[format].mimeType,
+                { schema: { type: 'string', format: 'binary' } }
+              ])
+            )
+          }
+        }
+      }
+    },
+    async (req, reply) => {
+      const { siteId, pageId } = req.params
+      const page = await loadReadablePage(req, siteId, pageId)
+      if (!page) {
+        return reply.notFound('This page does not exist.')
+      }
+      if (page.isLocked) {
+        return reply.forbidden('This page is password protected. Unlock it first, then export it.')
+      }
+      if (page.editor === 'redirect') {
+        return reply.badRequest('A redirection has no content to export.')
+      }
+      const format = req.query.format
+      const title = page.title || page.path.split('/').pop() || 'page'
+      const file = await WIKI.models.pageExport.exportPage({
+        format,
+        title,
+        render: page.render ?? '',
+        pageUrl: `${originOf(req)}${encodeURI(WIKI.models.pages.urlFor(siteId, page.locale, page.path))}`,
+        readOwnFile: (url) => readFileForExport(req, siteId, url)
+      })
+      const { mimeType, extension } = EXPORT_FILE_TYPES[format]
+      reply.header(
+        'Content-Disposition',
+        attachmentDisposition(`${exportFileName(title)}.${extension}`)
+      )
+      // -> Made for this reader, from what they may read: no shared cache may keep it
+      reply.header('Cache-Control', 'private, no-store')
+      reply.header('X-Content-Type-Options', 'nosniff')
+      return reply.type(mimeType).send(file)
     }
   )
 

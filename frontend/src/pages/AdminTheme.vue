@@ -324,6 +324,19 @@
                 :aria-label="t(`admin.theme.showPrintBtn`)" />
             </w-item-section>
           </w-item>
+          <w-separator class="my-2" inset />
+          <w-item tag="label">
+            <blueprint-icon icon="downloads" />
+            <w-item-section>
+              <w-item-label>{{ t(`admin.theme.showExportBtn`) }}</w-item-label>
+              <w-item-label caption>{{ t(`admin.theme.showExportBtnHint`) }}</w-item-label>
+            </w-item-section>
+            <w-item-section avatar>
+              <w-toggle
+                v-model="state.config.showExportBtn"
+                :aria-label="t(`admin.theme.showExportBtn`)" />
+            </w-item-section>
+          </w-item>
         </w-card>
         <!-- ----------------------- -->
         <!-- Code Injection -->
@@ -450,6 +463,7 @@ function defaultConfig() {
     tocPosition: 'right',
     invertPositionsForRtl: true,
     showPrintBtn: true,
+    showExportBtn: true,
     showPageProgress: true,
     pageTransitions: true,
     baseFont: 'roboto',
@@ -876,6 +890,7 @@ async function save() {
       tocPosition: state.config.tocPosition,
       invertPositionsForRtl: state.config.invertPositionsForRtl,
       showPrintBtn: state.config.showPrintBtn,
+      showExportBtn: state.config.showExportBtn,
       showPageProgress: state.config.showPageProgress,
       pageTransitions: state.config.pageTransitions,
       baseFont: state.config.baseFont,
