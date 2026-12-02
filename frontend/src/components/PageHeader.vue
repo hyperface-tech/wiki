@@ -154,6 +154,48 @@
           <w-tooltip>{{ t('common.actions.print') }}</w-tooltip>
         </w-btn>
         <!--
+          The page as a file to take away. Made by the server rather than by the browser's print
+          dialog, so the file holds the page and nothing of the wiki around it, and so that there can
+          be a Word document at all. Not on a redirection, which has no content of its own.
+        -->
+        <w-btn
+          class="ms-4"
+          v-if="siteStore.theme.showExportBtn && !isRedirect"
+          flat
+          dense
+          icon="la:file-download"
+          color="grey"
+          :loading="state.exporting"
+          :aria-label="t(`common.actions.export`)">
+          <w-tooltip>{{ t('common.actions.export') }}</w-tooltip>
+          <w-menu
+            class="translucent-menu"
+            :anchor="`bottom ${endSide}`"
+            :self="`top ${endSide}`"
+            auto-close>
+            <w-list padding style="min-width: 240px">
+              <w-item clickable @click="exportPage(`pdf`)">
+                <w-item-section class="items-center" avatar>
+                  <w-icon class="text-red-8" name="la:file-pdf" />
+                </w-item-section>
+                <w-item-section>
+                  <w-item-label>{{ t('common.page.exportPdf') }}</w-item-label>
+                  <w-item-label caption>{{ t('common.page.exportPdfHint') }}</w-item-label>
+                </w-item-section>
+              </w-item>
+              <w-item clickable @click="exportPage(`docx`)">
+                <w-item-section class="items-center" avatar>
+                  <w-icon class="text-blue-8" name="la:file-word" />
+                </w-item-section>
+                <w-item-section>
+                  <w-item-label>{{ t('common.page.exportDocx') }}</w-item-label>
+                  <w-item-label caption>{{ t('common.page.exportDocxHint') }}</w-item-label>
+                </w-item-section>
+              </w-item>
+            </w-list>
+          </w-menu>
+        </w-btn>
+        <!--
           Only for whoever reviews this page: the server answers `canReview` from the approval rules
           and the reviewer's own permissions — with the page itself — so nothing here has to know how
           that is decided, or ask about it.
@@ -516,6 +558,8 @@ const state = reactive({
    * plays a second time.
    */
   bellRinging: false,
+  /** Whether an export is being made, which takes the server a few seconds. One at a time. */
+  exporting: false,
   /**
    * Whether a save is on the wire. Read only by `savePageFromShortcut`, where the keystroke can repeat
    * faster than the request comes back; see the note there.
@@ -938,6 +982,64 @@ async function submitSuggestionCommit(guest = {}) {
 
 function printPage() {
   window.print()
+}
+
+/**
+ * Download the page as a PDF or a Word document, made by the server (`GET …/pages/:id/export`).
+ *
+ * Fetched rather than linked to, as the file manager's downloads are: the route is behind the API
+ * client, which is what carries the token, and a failure has to come back as a message here rather
+ * than as a JSON error page in a new tab. The file is named by the server, after the page title.
+ */
+async function exportPage(format) {
+  if (state.exporting) {
+    return
+  }
+  state.exporting = true
+  try {
+    const response = await API_CLIENT.get(`sites/${siteStore.id}/pages/${pageStore.id}/export`, {
+      searchParams: { format },
+      // -> An export takes the server seconds, and up to a minute and a half for a long page
+      timeout: 180000,
+      // -> Not retried: a 503 here is a full queue and a 504 an export that ran out of time, and
+      //    asking again at once makes each of them worse
+      retry: 0
+    })
+    // -> The client resolves a 400 rather than throwing it, and its body is the reason
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}))
+      throw new Error(body.message || response.statusText)
+    }
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download =
+      fileNameFromDisposition(response.headers.get('content-disposition')) ||
+      `${pageStore.title || 'page'}.${format}`
+    link.click()
+    // -> Not revoked at once: the download starts after this returns, and a revoked URL cancels it
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch (err) {
+    notify({
+      type: 'negative',
+      message: t('common.page.exportFailed'),
+      caption: apiErrorMessage(err)
+    })
+  } finally {
+    state.exporting = false
+  }
+}
+
+/** The file name a `Content-Disposition` header gives, the RFC 5987 form first. */
+function fileNameFromDisposition(header) {
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header ?? '')
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1])
+    } catch {}
+  }
+  return /filename="([^"]+)"/i.exec(header ?? '')?.[1] ?? null
 }
 
 function humanizeDate(val) {

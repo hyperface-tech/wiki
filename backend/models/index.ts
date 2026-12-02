@@ -29,6 +29,7 @@ import { navigation } from './navigation.ts'
 import { navigationAutomation } from './navigationAutomation.ts'
 import { notifications } from './notifications.ts'
 import { oauth } from './oauth.ts'
+import { pageExport } from './pageExport.ts'
 import { pageGraph } from './pageGraph.ts'
 import { pageHistory } from './pageHistory.ts'
 import { pageLifecycle } from './pageLifecycle.ts'
@@ -85,6 +86,7 @@ export default {
   navigationAutomation,
   notifications,
   oauth,
+  pageExport,
   pageGraph,
   pageHistory,
   pageLifecycle,

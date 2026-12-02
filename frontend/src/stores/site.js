@@ -260,6 +260,7 @@ export const useSiteStore = defineStore('site', {
       tocPosition: 'right',
       invertPositionsForRtl: true,
       showPrintBtn: true,
+      showExportBtn: true,
       showPageProgress: true,
       pageTransitions: true
     },
