@@ -200,6 +200,14 @@ const STORAGE_KEY = 'search-dialog'
 /** One search's depth. The API caps it at 100. */
 const RESULTS_LIMIT = 50
 
+const props = defineProps({
+  /** A query to open with, in place of the one left behind last time. The filters are kept either way. */
+  query: {
+    type: String,
+    default: null
+  }
+})
+
 defineEmits([...dialogComponentEmits])
 
 const { dialogVisible, onDialogHide, onDialogCancel } = useDialogComponent()
@@ -242,7 +250,7 @@ function restore() {
 const restored = restore()
 
 const state = reactive({
-  query: restored.query,
+  query: props.query ?? restored.query,
   filters: restored.filters,
   filtersOpen: false,
   results: [],

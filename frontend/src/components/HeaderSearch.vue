@@ -189,6 +189,8 @@ import { useI18n } from 'vue-i18n'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 
+import { dialog } from '@/composables/dialog'
+import SearchDialog from '@/components/SearchDialog.vue'
 import { DEFAULT_PAGE_ICON } from '@/stores/page'
 import { useSiteStore } from '@/stores/site'
 
@@ -433,8 +435,10 @@ function onSearchEnter() {
   if (route.path === '/_search') {
     router.replace({ path: '/_search', query: { q: siteStore.search } })
   } else {
-    siteStore.searchIsLoading = true
-    router.push({ path: '/_search', query: { q: siteStore.search } })
+    dialog({ component: SearchDialog, componentProps: { query: siteStore.search } })
+    siteStore.search = ''
+    state.suggestions = []
+    searchField.value?.blur()
   }
 }
 
