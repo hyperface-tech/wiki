@@ -169,6 +169,7 @@
               single-locale wikis that are most of them, where it could only ever say `All locales`.
             -->
             <w-select
+              menu-class="search-results-menu"
               v-if="hasMultipleLocales"
               class="layout-tags-locale"
               dense
@@ -184,6 +185,7 @@
             <div class="layout-tags-orderby">
               <span class="text-caption whitespace-nowrap">{{ t('tags.orderBy') }}</span>
               <w-select
+                menu-class="search-results-menu"
                 dense
                 options-dense
                 hide-bottom-space
@@ -439,13 +441,13 @@ const matchOptions = computed(() => [
 const sortOptions = computed(() => [
   {
     value: 'alpha',
-    icon: 'mdi:sort-alphabetical-descending-variant',
+    icon: 'tabler:sort-ascending-letters',
     ariaLabel: t('tags.sortAlphabetical'),
     tooltip: t('tags.sortAlphabetical')
   },
   {
     value: 'popular',
-    icon: 'mdi:sort-numeric-descending-variant',
+    icon: 'tabler:sort-descending-numbers',
     ariaLabel: t('tags.sortPopularity'),
     tooltip: t('tags.sortPopularity')
   }
@@ -454,13 +456,15 @@ const sortOptions = computed(() => [
 const orderDirectionOptions = computed(() => [
   {
     value: 'asc',
-    icon: 'mdi:chevron-double-down',
-    ariaLabel: t('tags.orderDirectionAscending')
+    icon: 'tabler:arrow-up',
+    ariaLabel: t('tags.orderDirectionAscending'),
+    tooltip: t('tags.orderDirectionAscending')
   },
   {
     value: 'desc',
-    icon: 'mdi:chevron-double-up',
-    ariaLabel: t('tags.orderDirectionDescending')
+    icon: 'tabler:arrow-down',
+    ariaLabel: t('tags.orderDirectionDescending'),
+    tooltip: t('tags.orderDirectionDescending')
   }
 ])
 
@@ -1776,7 +1780,6 @@ $bar-gradient-dark: linear-gradient(to bottom, $bar-gradient-top-dark, $bar-bg-d
   }
 }
 
-
 /*
   The rest of the page's controls, flattened: the AND/OR and sort segments as one hairline-bordered
   control with a blue wash on the chosen side, the tag boxes as plain 16px checkboxes, and the two
@@ -1877,6 +1880,81 @@ $bar-gradient-dark: linear-gradient(to bottom, $bar-gradient-top-dark, $bar-bg-d
       color: #868e96;
       border-top: 1px solid #e9ecef;
     }
+  }
+}
+
+/*
+  The controls a second time, at a size that reads: the AND/OR and sort segments 32px tall with 13px
+  type and 18px glyphs, the direction arrows as square buttons, the Order By dropdown at the field size
+  of the other filters, and the tags themselves at 14.5px.
+*/
+.layout-tags {
+  .w-btn-toggle .w-btn-toggle__segment {
+    min-width: 36px;
+    min-height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+
+    .w-icon {
+      font-size: 18px;
+    }
+  }
+
+  &-sort .w-btn-toggle__segment,
+  &-orderby .w-btn-toggle .w-btn-toggle__segment {
+    padding: 0;
+    width: 34px;
+  }
+
+  &-orderby {
+    align-items: center;
+    gap: 8px;
+
+    .text-caption {
+      color: #868e96;
+      font-size: 12.5px;
+    }
+  }
+
+  &-toolbar .w-field {
+    min-height: 34px !important;
+    font-size: 13px;
+
+    .w-select-trigger {
+      min-height: 32px;
+      font-size: 13px;
+      font-weight: 400;
+    }
+
+    input {
+      font-size: 13px;
+    }
+
+    &:focus-within {
+      border-color: #339af0 !important;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25) !important;
+    }
+  }
+
+  &-tag {
+    min-height: 34px;
+
+    .w-checkbox {
+      font-size: 14.5px;
+      padding-block: 0.4rem;
+
+      > span:not(.w-checkbox__box) {
+        font-size: 14.5px;
+      }
+    }
+  }
+
+  &-count {
+    font-size: 12px;
+  }
+
+  &-letter {
+    font-size: 12px;
   }
 }
 
