@@ -323,37 +323,42 @@ body::-webkit-scrollbar-thumb {
 // DROPDOWN MENUS
 // ------------------------------------------------------------------
 
-// A gradient rather than one flat translucency: glassy at the top, fully opaque from halfway down.
-//
-// The flat version read well over a pale page and poorly over a dark or busy one, where whatever sat
-// behind the menu showed through its text. Keeping the original alpha at the very top preserves the
-// glass effect where the menu meets its trigger, and everything below the midpoint gets a solid
-// surface to sit on -- which is where a menu's content actually is.
-//
-// The last stop carries on to the bottom edge, so a taller menu stays opaque rather than fading back
-// out; only the position where it becomes solid is proportional.
+// A flat sheet like the other popovers: the surface colour, a hairline border and a soft shadow.
+// `background-image: none` and the colour with `!important` because WMenu paints its own surface
+// with a utility class; the panel inside stays transparent for the same reason.
 .translucent-menu {
-  backdrop-filter: blur(10px) saturate(180%);
+  border-radius: 8px;
+  background-image: none !important;
+  backdrop-filter: none;
+  border: 1px solid #dee2e6;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.1) !important;
 
-  // `background-color: transparent` is load-bearing: WMenu paints an OPAQUE surface of its own with
-  // a `bg-[…]` utility, and the flat rule this replaces worked by overriding that colour outright. A
-  // gradient is a background IMAGE, which composites over that colour rather than replacing it -- so
-  // on its own it changed nothing at all, the top included. Clearing the colour makes the gradient the
-  // only background layer, which is what lets the top be translucent.
   @at-root .body--light & {
-    background-color: transparent;
-    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.8) 0%, #fff 50%);
+    background-color: #fff !important;
   }
   @at-root .body--dark & {
-    background-color: transparent;
-    background-image: linear-gradient(to bottom, rgba(theme.$dark, 0.7) 0%, theme.$dark 50%);
+    background-color: #2b2b29 !important;
+    border-color: #4a4a46;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.4) !important;
   }
 
-  // The panel inside has to let the blur through. `!important` because WCard sets its background
-  // with a utility class; both spellings are listed while q-card and w-card coexist.
   > .q-card,
   > .w-card {
     background-color: transparent !important;
+  }
+
+  .w-item {
+    border-radius: 6px;
+    font-size: 13.5px;
+  }
+
+  .w-separator {
+    @at-root .body--light & {
+      background-color: #e9ecef;
+    }
+    @at-root .body--dark & {
+      background-color: #3a3a37;
+    }
   }
 }
 

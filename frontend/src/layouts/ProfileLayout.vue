@@ -695,6 +695,29 @@ body.body--dark {
     }
   }
 
+  // -> The fading bands under a heading are the old look: the hairline above is the rule now
+  .w-section-header::before,
+  .w-section-header::after {
+    display: none;
+  }
+
+  // -> Bordered cards (sign-in methods, groups): a hairline and a small radius, no relief
+  .w-page .w-list {
+    border-radius: 8px;
+    border-color: #dee2e6;
+    box-shadow: none !important;
+
+    @at-root .body--dark & {
+      border-color: #3a3a37;
+    }
+  }
+
+  // -> The row's action buttons: a quiet tile rather than a filled one
+  .w-page .w-item .w-btn {
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+
   .w-page .w-section-header:not(:first-child) {
     margin-top: 28px;
   }
@@ -724,6 +747,13 @@ body.body--dark {
 
     @at-root .body--dark & {
       border-color: #323230;
+    }
+  }
+
+  .w-page .w-item-section--avatar .w-icon,
+  .w-page .w-item-section--avatar iconify-icon {
+    @at-root .body--light & {
+      color: #495057;
     }
   }
 
