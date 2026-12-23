@@ -591,4 +591,230 @@ body.body--dark {
 
 // -> The `.q-footer .q-bar` rule that used to sit here never matched: FooterNav renders
 //    `.site-footer`, never a q-bar. The footer's own colours live in FooterNav's scoped style.
+
+/*
+  Flat, as the rest of the app now is: the page's own background rather than a dark backdrop and a floating
+  card, a quiet nav column beside the content, hairlines in place of the gradient section headings, and
+  plain fields and segments. Declared last so it replaces what the card above set; the narrow-screen rules
+  only move things around and keep working.
+*/
+.layout-profile {
+  @at-root .body--light & {
+    background-color: #fff;
+  }
+  @at-root .body--dark & {
+    background-color: #262624;
+  }
+
+  &:before,
+  &:after {
+    display: none;
+  }
+
+  &-card {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    min-height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+
+    @at-root .body--light & {
+      background-color: #fff;
+    }
+    @at-root .body--dark & {
+      background-color: #262624;
+    }
+  }
+
+  &-sd {
+    flex: 0 0 260px;
+    padding: 16px 12px;
+    border-radius: 0;
+
+    @at-root .body--light & {
+      background-color: #f8f9fa;
+      border-right: 1px solid #e9ecef;
+      box-shadow: none;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29;
+      border-right: 1px solid #3a3a37;
+      box-shadow: none;
+    }
+
+    .w-list .w-item {
+      min-height: 34px;
+      margin-bottom: 2px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 400;
+      transition: background-color 0.15s var(--ease-standard);
+
+      &:hover {
+        background-color: rgb(0 0 0 / 0.05);
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.08);
+        }
+      }
+
+      &.is-active {
+        background: #e7f5ff;
+        color: #1971c2;
+        font-weight: 500;
+
+        @at-root .body--dark & {
+          background: rgb(77 171 247 / 0.16);
+          color: #74c0fc;
+        }
+      }
+    }
+  }
+
+  .w-page {
+    max-width: 860px;
+    padding: 24px 32px;
+    border-left: 0 !important;
+  }
+
+  // -> The section title: plain over a hairline, as the inbox's
+  .w-section-header {
+    margin: 0 0 8px;
+    padding: 0 0 12px;
+    border: 0;
+    border-bottom: 1px solid #e9ecef;
+    background: none !important;
+    box-shadow: none !important;
+    color: inherit !important;
+    font-size: 18px;
+    font-weight: 600;
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+    }
+  }
+
+  .w-page .w-section-header:not(:first-child) {
+    margin-top: 28px;
+  }
+
+  // -> A notice on the page's own surface, light in the light theme
+  .w-banner {
+    @at-root .body--light & {
+      background-color: #f1f3f5 !important;
+      color: #495057 !important;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29 !important;
+      color: rgb(255 255 255 / 0.8) !important;
+    }
+  }
+
+  // -> Switches without the relief
+  .w-toggle,
+  .w-toggle * {
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+
+  // -> Setting rows: hairlines between them and a flat tile behind each icon
+  .w-page .w-item {
+    border-color: #f1f3f5;
+
+    @at-root .body--dark & {
+      border-color: #323230;
+    }
+  }
+
+  .w-item-section--avatar > * {
+    border-radius: 8px;
+    box-shadow: none !important;
+    background-color: #f1f3f5 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.08) !important;
+    }
+  }
+
+  // -> Plain fields: a hairline and the surface colour, no relief, and a blue edge on focus
+  .w-field,
+  .w-field * {
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+
+  .w-field * {
+    background-color: transparent !important;
+  }
+
+  .w-field {
+    min-height: 34px !important;
+    border: 1px solid #dee2e6 !important;
+    border-radius: 6px;
+    background-color: #fff !important;
+    font-size: 13px;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46 !important;
+      background-color: #262624 !important;
+    }
+
+    &:focus-within {
+      border-color: #339af0 !important;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25) !important;
+    }
+
+    input,
+    .w-select-trigger {
+      font-size: 13px;
+      font-weight: 400;
+    }
+  }
+
+  // -> Segmented controls as one bordered strip with a blue wash on the chosen side
+  .w-btn-toggle {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    box-shadow: none !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+
+    .w-btn-toggle__segment {
+      min-height: 32px;
+      padding: 0 14px;
+      border-radius: 0;
+      background: none !important;
+      box-shadow: none !important;
+      color: inherit !important;
+      font-size: 13px;
+      font-weight: 500;
+
+      & + .w-btn-toggle__segment {
+        border-left: 1px solid #dee2e6;
+
+        @at-root .body--dark & {
+          border-left-color: #4a4a46;
+        }
+      }
+
+      &[aria-checked='true'] {
+        background-color: #e7f5ff !important;
+        color: #1971c2 !important;
+
+        @at-root .body--dark & {
+          background-color: rgb(77 171 247 / 0.16) !important;
+          color: #74c0fc !important;
+        }
+      }
+    }
+  }
+}
 </style>

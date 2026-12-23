@@ -39,11 +39,7 @@
         <w-item-label caption>{{ t(`profile.emailHint`) }}</w-item-label>
       </w-item-section>
       <w-item-section>
-        <w-input
-          v-model="state.config.email"
-          dense
-          :aria-label="t(`profile.email`)"
-          readonly />
+        <w-input v-model="state.config.email" dense :aria-label="t(`profile.email`)" readonly />
       </w-item-section>
     </w-item>
     <w-separator inset spaced="sm" />
@@ -127,6 +123,7 @@
           so this trades a few hundred DOM nodes for a much simpler component.
         -->
         <w-select
+          menu-class="search-results-menu"
           v-model="state.config.timezone"
           :options="timezones"
           dense
@@ -144,6 +141,7 @@
       </w-item-section>
       <w-item-section>
         <w-select
+          menu-class="search-results-menu"
           v-model="state.config.dateFormat"
           emit-value
           map-options
@@ -196,6 +194,7 @@
       </w-item-section>
       <w-item-section>
         <w-select
+          menu-class="search-results-menu"
           v-model="state.config.locale"
           emit-value
           map-options

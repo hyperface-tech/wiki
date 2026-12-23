@@ -4,8 +4,8 @@
     and a heading over an empty box would announce a listing the reader is not about to get.
   -->
   <div v-if="state.items.length > 0" class="page-folder-children" :dir="dir">
-    <div class="text-caption text-grey-6 mb-2 px-1">{{ t('common.newpage.children') }}</div>
-    <w-list bordered separator>
+    <div class="page-folder-children-head">{{ t('common.newpage.children') }}</div>
+    <w-list class="page-folder-list">
       <!--
         One link per name. A page that also has a folder of pages under it opens the page, which is
         what its title names; a folder with no page at its path leads to this same screen one level
@@ -21,7 +21,7 @@
         <w-item-section>
           <w-item-label class="truncate">{{ item.title }}</w-item-label>
           <!-- -> A path reads left to right whatever the language around it -->
-          <w-item-label caption class="truncate font-robotomono">
+          <w-item-label caption class="truncate">
             <span dir="ltr">/{{ item.path }}</span>
           </w-item-label>
         </w-item-section>
@@ -141,5 +141,28 @@ watch(() => [pageStore.path, pageStore.locale], load)
   max-width: 32rem;
   margin-top: 2.5rem;
   text-align: start;
+}
+
+.page-folder-children-head {
+  padding: 0 0.25rem 0.5rem;
+  color: #868e96;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Plain rows, as the search results are: a hairline between them and a tint under the pointer */
+.page-folder-list :deep(.w-item) {
+  border-radius: 8px;
+  transition: background-color 0.15s var(--ease-standard);
+}
+
+.page-folder-list :deep(.w-item:hover) {
+  background-color: rgb(128 128 128 / 0.1);
+}
+
+.page-folder-list :deep(.w-item + .w-item) {
+  border-top: 1px solid rgb(128 128 128 / 0.14);
 }
 </style>
