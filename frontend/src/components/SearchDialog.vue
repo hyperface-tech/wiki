@@ -487,7 +487,111 @@ function openFullSearch() {
   padding: 6px 12px;
 }
 
-body.body--dark .search-dialog {
-  background: #2b2b29;
+/*
+  Flat, as the search page is: hairlines and a tint on hover rather than relief, the icon tiles light
+  blue, and plain fields in the filter block. The same palette as `pages/Search.vue`.
+*/
+.search-dialog {
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+
+  @at-root .body--light & {
+    background-color: #fff;
+  }
+  @at-root .body--dark & {
+    background-color: #262624;
+  }
+
+  .w-separator {
+    @at-root .body--light & {
+      background-color: #e9ecef;
+    }
+    @at-root .body--dark & {
+      background-color: #3a3a37;
+    }
+  }
+
+  .w-field,
+  .w-field * {
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+
+  .w-field * {
+    background-color: transparent !important;
+  }
+
+  .w-field {
+    border: 1px solid #dee2e6 !important;
+    border-radius: 6px;
+    background-color: #fff !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46 !important;
+      background-color: #262624 !important;
+    }
+  }
+
+  .w-select-trigger {
+    font-weight: 400;
+  }
+
+  .search-dialog-filters {
+    @at-root .body--light & {
+      background-color: #f8f9fa;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29;
+    }
+    padding-top: 12px;
+  }
+
+  .search-dialog-list {
+    .w-list {
+      padding: 6px;
+    }
+
+    .w-item {
+      align-items: flex-start;
+      padding: 10px;
+      border-radius: 8px;
+      transition: background-color 0.15s var(--ease-standard);
+
+      &:hover {
+        background-color: #f8f9fa;
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.05);
+        }
+      }
+    }
+
+    .w-list--separator > .w-item + .w-item {
+      border-top: 1px solid #f1f3f5;
+
+      @at-root .body--dark & {
+        border-top-color: #323230;
+      }
+    }
+
+    .w-avatar {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.18) !important;
+        color: #74c0fc !important;
+      }
+    }
+
+    .w-item-label:first-child {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .text-highlight {
+      font-size: 13px;
+    }
+  }
 }
 </style>
