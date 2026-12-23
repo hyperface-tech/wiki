@@ -292,6 +292,11 @@ function isPopup(el) {
 }
 
 function onPointerDown(ev) {
+  // -> A press while a menu is open lands on its click-away layer, which belongs to the panel
+  //    too: it is how the reader dismisses the menu, not a press outside
+  if (document.querySelector('.w-menu')) {
+    return
+  }
   if (state.searchIsFocused && !root.value?.contains(ev.target) && !isPopup(ev.target)) {
     state.searchIsFocused = false
   }

@@ -80,16 +80,6 @@
       </w-select>
       <w-select
         menu-class="search-results-menu"
-        v-model="state.filters.publishState"
-        emit-value
-        map-options
-        dense
-        :aria-label="t('search.filterPublishState')"
-        :options="publishStates">
-        <template #prepend><w-icon name="la:traffic-light" size="xs" /></template>
-      </w-select>
-      <w-select
-        menu-class="search-results-menu"
         v-model="state.filters.orderBy"
         emit-value
         map-options
@@ -253,7 +243,6 @@ function defaultFilters() {
     tags: [],
     locales: siteStore.defaultLocaleFilter ? [siteStore.defaultLocaleFilter] : [],
     editor: '',
-    publishState: '',
     orderBy: 'relevancy',
     orderByDirection: 'desc'
   }
@@ -304,13 +293,6 @@ const editors = computed(() => [
   ...siteStore.activeEditors.map((id) => ({ label: t(`admin.editors.${id}Name`), value: id }))
 ])
 
-const publishStates = computed(() => [
-  { label: t('search.publishStateAny'), value: '' },
-  { label: t('search.publishStateDraft'), value: 'draft' },
-  { label: t('search.publishStatePublished'), value: 'published' },
-  { label: t('search.publishStateScheduled'), value: 'scheduled' }
-])
-
 const localeFilterLabel = computed(() => {
   const picked = state.filters.locales
   return t(
@@ -329,7 +311,6 @@ const activeFilterCount = computed(() => {
     f.tags.length > 0,
     f.locales.join() !== base.locales.join(),
     f.editor !== base.editor,
-    f.publishState !== base.publishState,
     f.orderBy !== base.orderBy || f.orderByDirection !== base.orderByDirection
   ].filter(Boolean).length
 })
@@ -343,8 +324,7 @@ const hasCriteria = computed(
     props.query.trim().length > 0 ||
     state.filters.path !== '' ||
     state.filters.tags.length > 0 ||
-    state.filters.editor !== '' ||
-    state.filters.publishState !== ''
+    state.filters.editor !== ''
 )
 
 let abort = null
@@ -360,7 +340,6 @@ function fetchPage(offset, signal) {
       ...(f.tags.length > 0 ? { tags: f.tags.join(',') } : {}),
       ...(f.locales.length > 0 ? { locales: f.locales.join(',') } : {}),
       ...(f.editor ? { editor: f.editor } : {}),
-      ...(f.publishState ? { publishState: f.publishState } : {}),
       orderBy: f.orderBy,
       orderByDirection: f.orderByDirection,
       offset,

@@ -1579,6 +1579,304 @@ $bar-gradient-dark: linear-gradient(to bottom, $bar-gradient-top-dark, $bar-bg-d
   color: rgb(255 255 255 / 0.4);
 }
 
+/*
+  Flat, as the rest of the app now is, and as the search page above it: the page's own background rather
+  than a dark backdrop and a floating card, hairlines for rules, quiet tag rows, and the matching pages
+  as a plain list instead of a grid of cards. Declared last so it replaces what the card above set; the
+  narrow-screen rules only move things around and keep working.
+*/
+.layout-tags {
+  @at-root .body--light & {
+    background-color: #fff;
+  }
+  @at-root .body--dark & {
+    background-color: #262624;
+  }
+
+  &:before,
+  &:after {
+    display: none;
+  }
+
+  &-card {
+    margin: 0 auto;
+    width: 100%;
+    max-width: none;
+    min-height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+
+    @at-root .body--light & {
+      background-color: #fff;
+    }
+    @at-root .body--dark & {
+      background-color: #262624;
+    }
+  }
+
+  &-sd {
+    flex: 0 0 300px;
+    border-radius: 0;
+    padding: 16px 12px;
+
+    @at-root .body--light & {
+      background-color: #f8f9fa;
+      border-right: 1px solid #e9ecef;
+      box-shadow: none;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29;
+      border-right: 1px solid #3a3a37;
+      box-shadow: none;
+    }
+
+    .section-header {
+      padding: 8px 8px 6px;
+      border: 0;
+      background: none !important;
+      color: #868e96 !important;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+
+      @at-root .body--dark & {
+        color: rgb(255 255 255 / 0.5) !important;
+      }
+    }
+  }
+
+  // -> Sticky letter headings and the rows under them: hairline weight, a tint under the pointer
+  &-letter {
+    color: #868e96;
+    background: none !important;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.5);
+    }
+  }
+
+  &-tag {
+    border-radius: 6px;
+
+    &:hover {
+      background-color: rgb(0 0 0 / 0.05);
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.08);
+      }
+    }
+  }
+
+  &-count {
+    color: #868e96;
+  }
+
+  // -> Plain fields: a hairline and the surface colour, no relief
+  .w-field,
+  .w-input,
+  .w-select {
+    box-shadow: none !important;
+    border-radius: 6px;
+  }
+
+  .w-field,
+  .w-field * {
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+
+  .w-field * {
+    background-color: transparent !important;
+  }
+
+  .w-field {
+    border: 1px solid #dee2e6 !important;
+    background-color: #fff !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46 !important;
+      background-color: #262624 !important;
+    }
+  }
+
+  .w-page {
+    max-width: 980px;
+    padding: 24px 32px;
+    border-left: 0 !important;
+
+    .section-header {
+      align-items: baseline;
+      margin: 0 0 8px;
+      padding: 0 0 12px;
+      border-bottom: 1px solid #e9ecef;
+      background: none !important;
+      color: inherit !important;
+      font-size: 20px;
+      font-weight: 600;
+
+      @at-root .body--dark & {
+        border-bottom-color: #3a3a37;
+      }
+
+      .text-caption {
+        color: #868e96;
+        font-size: 13px;
+        font-weight: 400;
+      }
+    }
+  }
+
+  // -> The matching pages: one column of rows with hairlines between them, not a grid of cards
+  &-results {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+
+  &-result {
+    padding: 14px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none !important;
+    box-shadow: none !important;
+    transition: background-color 0.15s var(--ease-standard);
+
+    &:hover {
+      background-color: #f8f9fa !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.05) !important;
+      }
+    }
+
+    & + & {
+      border-top: 1px solid #f1f3f5;
+
+      @at-root .body--dark & {
+        border-top-color: #323230;
+      }
+    }
+
+    .w-avatar {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.18) !important;
+        color: #74c0fc !important;
+      }
+    }
+  }
+
+  &-result-title {
+    font-size: 15px;
+    font-weight: 600;
+  }
+}
+
+
+/*
+  The rest of the page's controls, flattened: the AND/OR and sort segments as one hairline-bordered
+  control with a blue wash on the chosen side, the tag boxes as plain 16px checkboxes, and the two
+  toolbars as plain rows over a hairline rather than raised bands.
+*/
+.layout-tags {
+  .w-page {
+    background: none !important;
+  }
+
+  &-match,
+  &-toolbar {
+    background: none !important;
+    box-shadow: none !important;
+    border-bottom: 1px solid #e9ecef;
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+    }
+  }
+
+  .w-btn-toggle {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    box-shadow: none !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+
+    .w-btn-toggle__segment {
+      min-height: 28px;
+      border-radius: 0;
+      background: none !important;
+      box-shadow: none !important;
+      color: inherit !important;
+      font-size: 12.5px;
+      font-weight: 500;
+
+      & + .w-btn-toggle__segment {
+        border-left: 1px solid #dee2e6;
+
+        @at-root .body--dark & {
+          border-left-color: #4a4a46;
+        }
+      }
+
+      &[aria-checked='false']:hover {
+        background-color: #f1f3f5 !important;
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.07) !important;
+        }
+      }
+
+      &[aria-checked='true'] {
+        background-color: #e7f5ff !important;
+        color: #1971c2 !important;
+
+        @at-root .body--dark & {
+          background-color: rgb(77 171 247 / 0.16) !important;
+          color: #74c0fc !important;
+        }
+      }
+    }
+  }
+
+  .w-checkbox__box {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background-color: #fff;
+    box-shadow: inset 0 0 0 1px #adb5bd !important;
+
+    @at-root .body--dark & {
+      background-color: #262624;
+      box-shadow: inset 0 0 0 1px #6b6b66 !important;
+    }
+
+    &.w-checkbox__box--on {
+      background-color: #228be6 !important;
+      box-shadow: none !important;
+    }
+  }
+
+  &-orderby .w-select {
+    min-width: 140px;
+  }
+
+  .w-footer .site-footer {
+    @at-root .body--light & {
+      background-color: #f8f9fa;
+      color: #868e96;
+      border-top: 1px solid #e9ecef;
+    }
+  }
+}
+
 body.body--dark {
   background-color: $dark-6;
 }

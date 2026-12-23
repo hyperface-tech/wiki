@@ -48,9 +48,7 @@
                   :name="item.icon"
                   :color="item.value === state.params.orderBy ? `primary` : ``" />
               </w-item-section>
-              <w-item-section
-                ><w-item-label>{{ item.label }}</w-item-label></w-item-section
-              >
+              <w-item-section><w-item-label>{{ item.label }}</w-item-label></w-item-section>
               <w-item-section v-if="item.value === state.params.orderBy" side>
                 <w-icon
                   :name="
@@ -75,6 +73,7 @@
               </template>
             </w-input>
             <w-select
+              menu-class="search-results-menu"
               class="mt-2"
               v-model="state.selectedTags"
               :options="tags"
@@ -106,6 +105,7 @@
             <!-- q-icon(name='la:user-edit', size='xs') -->
             <!-- -> Nothing to choose between on a site with one locale, where every result is in it -->
             <w-select
+              menu-class="search-results-menu"
               v-if="hasMultipleLocales"
               class="mt-2"
               v-model="state.params.filterLocale"
@@ -122,6 +122,7 @@
               <template #prepend><w-icon name="la:language" size="xs" /></template>
             </w-select>
             <w-select
+              menu-class="search-results-menu"
               class="mt-2"
               v-model="state.params.filterEditor"
               emit-value
@@ -130,16 +131,6 @@
               :aria-label="t(`search.filterEditor`)"
               :options="editors">
               <template #prepend><w-icon name="la:pen-nib" size="xs" /></template>
-            </w-select>
-            <w-select
-              class="mt-2"
-              v-model="state.params.filterPublishState"
-              emit-value
-              map-options
-              dense
-              :aria-label="t(`search.filterPublishState`)"
-              :options="publishStates">
-              <template #prepend><w-icon name="la:traffic-light" size="xs" /></template>
             </w-select>
           </div>
         </div>
@@ -165,9 +156,7 @@
               v-if="siteStore.search && siteStore.searchLastQuery">
               <strong>{{ siteStore.searchLastQuery }}</strong>
             </i18n-t>
-            <span v-else
-              ><em>{{ t('search.emptyQuery') }}</em></span
-            >
+            <span v-else><em>{{ t('search.emptyQuery') }}</em></span>
           </div>
           <w-list class="layout-search-results" separator>
             <w-item v-for="item of state.results" clickable :to="pageUrl(item)">
@@ -305,7 +294,6 @@ const state = reactive({
     */
     filterLocale: siteStore.defaultLocaleFilter ? [siteStore.defaultLocaleFilter] : [],
     filterEditor: '',
-    filterPublishState: '',
     orderBy: 'relevancy',
     orderByDirection: 'desc'
   },
@@ -367,15 +355,6 @@ const editors = computed(() => [
   { label: t('search.editorAny'), value: '' },
   ...siteStore.activeEditors.map((id) => ({ label: t(`admin.editors.${id}Name`), value: id }))
 ])
-
-const publishStates = computed(() => {
-  return [
-    { label: t('search.publishStateAny'), value: '' },
-    { label: t('search.publishStateDraft'), value: 'draft' },
-    { label: t('search.publishStatePublished'), value: 'published' },
-    { label: t('search.publishStateScheduled'), value: 'scheduled' }
-  ]
-})
 
 /**
  * The tags offered by the filter, alphabetically.
@@ -461,8 +440,7 @@ async function performSearch() {
   const filters = {
     ...(state.params.filterPath ? { path: state.params.filterPath } : {}),
     ...(queryTags.length > 0 ? { tags: queryTags.join(',') } : {}),
-    ...(state.params.filterEditor ? { editor: state.params.filterEditor } : {}),
-    ...(state.params.filterPublishState ? { publishState: state.params.filterPublishState } : {})
+    ...(state.params.filterEditor ? { editor: state.params.filterEditor } : {})
   }
 
   // -> Nothing to go on: the empty state says as much, and asking the server would answer with the
@@ -1081,8 +1059,9 @@ $card-gutter-max: 1199.98px;
   }
 
   .w-page {
-    max-width: 980px;
-    padding: 24px 32px;
+    flex: 1 1 auto;
+    max-width: none;
+    padding: 20px 32px 32px;
     border-left: 0 !important;
 
     // -> The section title: plain and large, over a hairline, as the inbox's
@@ -1161,6 +1140,50 @@ $card-gutter-max: 1199.98px;
       background-color: rgb(255 255 255 / 0.1);
       color: rgb(255 255 255 / 0.8);
     }
+  }
+}
+
+/* The filter fields at the size and weight of the header search panel's, with its focus edge. */
+.layout-search-sd {
+  .w-field {
+    min-height: 32px !important;
+    font-size: 13px;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+
+    &:hover {
+      border-color: #adb5bd !important;
+
+      @at-root .body--dark & {
+        border-color: #6b6b66 !important;
+      }
+    }
+
+    &:focus-within {
+      border-color: #339af0 !important;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25) !important;
+    }
+
+    input,
+    .w-select-trigger {
+      font-size: 13px;
+    }
+
+    ::placeholder {
+      color: #868e96;
+      opacity: 1;
+    }
+
+    .w-icon,
+    .w-select-chevron {
+      color: #868e96;
+    }
+  }
+
+  .w-select-trigger {
+    min-height: 30px;
+    font-weight: 400;
   }
 }
 
