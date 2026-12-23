@@ -1081,18 +1081,64 @@ class FootnoteDefinitionView {
   }
 }
 
+/** The elements HTML never closes, which the balance check below must not wait on. */
+const VOID_ELEMENTS = new Set([
+  'area',
+  'base',
+  'br',
+  'col',
+  'embed',
+  'hr',
+  'img',
+  'input',
+  'link',
+  'meta',
+  'source',
+  'track',
+  'wbr'
+])
+
 /**
- * Markdown this editor has no node for, shown as the source it is and editable as text.
+ * Whether `source` is HTML that stands on its own -- every element it opens it also closes -- and so
+ * can be drawn as the page draws it. A fragment, such as the `<table><tr><td>` that opens a table
+ * whose cells are markdown, draws as nothing on its own and stays source.
+ */
+export function isCompleteHtml(source) {
+  const tags = [...(source ?? '').matchAll(/<(\/?)([a-z][a-z0-9-]*)\b[^>]*?(\/?)>/gi)]
+  if (tags.length === 0) {
+    return false
+  }
+  const open = []
+  for (const [, closing, rawName, selfClosing] of tags) {
+    const name = rawName.toLowerCase()
+    if (VOID_ELEMENTS.has(name) || selfClosing) {
+      continue
+    }
+    if (!closing) {
+      open.push(name)
+    } else if (open.pop() !== name) {
+      return false
+    }
+  }
+  return open.length === 0
+}
+
+/**
+ * Markdown this editor has no node for: raw HTML, and anything a future plugin adds to the pipeline
+ * before the schema learns about it.
  *
- * The visible face of the escape hatch. Raw HTML lands here, and so would anything a future plugin
- * adds to the pipeline before the schema learns about it — an author sees exactly what is stored and
- * can change it, rather than a block that says the editor gave up.
+ * Complete HTML is drawn as the page draws it, sanitized as the page's render is, with its source a
+ * click away -- a table pasted in from elsewhere reads as a table, not as a wall of tags. A fragment
+ * has nothing to draw and is shown as the source it is. Either way the source is what is stored and
+ * what is edited, so nothing about the page changes by opening it here.
  */
 class RawBlockView {
   constructor(node, view, getPos, context) {
     this.node = node
     this.view = view
     this.getPos = getPos
+    this.context = context
+    this.editing = false
 
     this.dom = document.createElement('div')
     this.dom.className = 'visual-raw'
@@ -1100,21 +1146,52 @@ class RawBlockView {
 
     const header = document.createElement('div')
     header.className = 'visual-node-header'
-    const name = document.createElement('span')
-    name.className = 'visual-node-name'
-    name.textContent = context.t('editor.visual.rawMarkup')
-    header.append(name)
+    this.name = document.createElement('span')
+    this.name.className = 'visual-node-name'
+    this.toggle = document.createElement('button')
+    this.toggle.type = 'button'
+    this.toggle.className = 'visual-raw-toggle'
+    this.toggle.addEventListener('click', () => {
+      this.editing = !this.editing
+      this.apply()
+    })
+    header.append(this.name, this.toggle)
+
+    this.preview = document.createElement('div')
+    this.preview.className = 'visual-raw-preview'
 
     this.area = document.createElement('textarea')
     this.area.className = 'visual-raw-source'
-    this.area.value = node.attrs.source ?? ''
-    this.area.rows = Math.min(12, (node.attrs.source ?? '').split('\n').length + 1)
     this.area.spellcheck = false
     const commit = () => commitAttr(view, getPos, this.node, 'source', this.area.value)
     this.area.addEventListener('change', commit)
     this.area.addEventListener('blur', commit)
 
-    this.dom.append(header, this.area)
+    this.dom.append(header, this.preview, this.area)
+    this.apply()
+  }
+
+  apply() {
+    const source = this.node.attrs.source ?? ''
+    const drawable = isCompleteHtml(source)
+    const showSource = !drawable || this.editing
+    this.dom.classList.toggle('is-drawn', drawable && !this.editing)
+    this.name.textContent = this.context.t(
+      drawable ? 'editor.visual.rawHtml' : 'editor.visual.rawMarkup'
+    )
+    this.toggle.hidden = !drawable
+    this.toggle.textContent = this.context.t(
+      this.editing ? 'editor.visual.rawDone' : 'editor.visual.rawEditSource'
+    )
+    this.preview.hidden = showSource
+    if (!showSource) {
+      this.preview.innerHTML = sanitizeRender(source)
+    }
+    this.area.hidden = !showSource
+    if (showSource && document.activeElement !== this.area) {
+      this.area.value = source
+      this.area.rows = Math.min(12, source.split('\n').length + 1)
+    }
   }
 
   update(node) {
@@ -1122,9 +1199,7 @@ class RawBlockView {
       return false
     }
     this.node = node
-    if (document.activeElement !== this.area) {
-      this.area.value = node.attrs.source ?? ''
-    }
+    this.apply()
     return true
   }
 

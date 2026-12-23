@@ -37,6 +37,7 @@ import { pageLinks } from './pageLinks.ts'
 import { pageOwners } from './pageOwners.ts'
 import { pageProblems } from './pageProblems.ts'
 import { pageRatings } from './pageRatings.ts'
+import { pageReactions } from './pageReactions.ts'
 import { pages } from './pages.ts'
 import { pageWatching } from './pageWatching.ts'
 import { passkeys } from './passkeys.ts'
@@ -94,6 +95,7 @@ export default {
   pageOwners,
   pageProblems,
   pageRatings,
+  pageReactions,
   pages,
   pageWatching,
   passkeys,

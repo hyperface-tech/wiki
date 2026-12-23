@@ -1,0 +1,398 @@
+/*
+  LIGHT CHROME
+  ============
+
+  The site header and the navigation sidebar are written for a dark colour behind them -- white ink,
+  white hairlines, a `dark` list. A site that themes either one light (Admin -> Theme, header or
+  sidebar colour) gets `body--header-light` / `body--sidebar-light` from `App.vue`, decided by
+  `isLightColor` in `helpers/accessibility.js`, and this file turns that piece of chrome around: dark
+  ink, grey hairlines, a tinted selection, the way Docmost draws its own.
+
+  `!important` only where a `WBtn` carries a `color` prop, which it emits as an inline style.
+*/
+
+$chrome-ink: #212529;
+$chrome-ink-subtle: #495057;
+$chrome-ink-subtlest: #868e96;
+$chrome-rule: #dee2e6;
+$chrome-hover: #f1f3f5;
+$chrome-selected: #e9ecef;
+$chrome-selected-ink: #212529;
+
+body.body--header-light:not(.body--dark) {
+  .site-header {
+    color: $chrome-ink-subtle;
+
+    .site-title {
+      color: $chrome-ink;
+      font-weight: 600;
+    }
+
+    .w-btn {
+      color: $chrome-ink-subtle !important;
+
+      &:hover {
+        background-color: $chrome-hover;
+      }
+    }
+  }
+
+  .header-search-field {
+    border: 1px solid $chrome-rule;
+    border-radius: 6px;
+    background-color: #f8f9fa;
+    color: $chrome-ink-subtle;
+
+    &:hover {
+      background-color: #f1f3f5;
+    }
+
+    &.is-focused {
+      border-color: var(--q-primary);
+      box-shadow: 0 0 0 1px var(--q-primary);
+      background-color: #fff;
+    }
+  }
+
+  .header-search-field--row {
+    background-color: #fff;
+  }
+}
+
+body.body--sidebar-light:not(.body--dark) {
+  --color-sidebar-dark: #ebedf0;
+
+  .bg-sidebar {
+    // -> Docmost's sidebar grey, whatever the theme's sidebar colour
+    background: #f8f9fa !important;
+    border-inline-end: 1px solid $chrome-rule;
+    color: $chrome-ink-subtle;
+
+    .text-white {
+      color: $chrome-ink-subtle !important;
+    }
+
+    .w-btn {
+      color: $chrome-ink-subtle !important;
+    }
+
+    .w-separator {
+      background: $chrome-rule;
+    }
+  }
+
+  .sidebar-actions {
+    background: transparent;
+
+    .w-btn {
+      font-size: 13px;
+      text-transform: none;
+    }
+
+    // -> Except the locale, which is a code: `en`, not a word
+    .w-btn:first-child:not(:only-child) {
+      text-transform: uppercase;
+    }
+
+    &::after {
+      background: $chrome-rule;
+    }
+
+    .sidebar-actions-sep {
+      background: $chrome-rule;
+    }
+  }
+
+  .sidebar-nav {
+    border-top-color: $chrome-rule;
+
+    .sidebar-nav-header {
+      color: $chrome-ink-subtlest;
+      font-weight: 600;
+    }
+
+    .w-item {
+      min-height: 34px;
+      margin: 1px 8px;
+      padding-block: 4px;
+      border-radius: 4px;
+      font-size: 14px;
+
+      .w-icon {
+        color: $chrome-ink-subtlest;
+      }
+
+      &:hover {
+        background-color: $chrome-hover;
+      }
+    }
+
+    .w-expansion-item__arrow {
+      color: $chrome-ink-subtle;
+    }
+
+    .w-item.router-link-exact-active {
+      background-color: $chrome-selected;
+      font-weight: 500;
+
+      .text-white,
+      .w-icon {
+        color: $chrome-selected-ink !important;
+      }
+
+      // -> The pointer at the page is a dark sidebar's device; a light one marks the row itself
+      &::after {
+        display: none;
+      }
+    }
+  }
+
+  .sidebar-nav-split__menu {
+    border-inline-start-color: $chrome-rule;
+  }
+
+  .sidebar-footerbtns {
+    border-top: 1px solid $chrome-rule;
+    background-color: transparent;
+
+    .w-btn {
+      font-size: 13px;
+      text-transform: none;
+    }
+  }
+}
+
+/*
+  Dark mode keeps its chrome dark. A theme colour picked light for the light theme (the white header
+  and sidebar of the Docmost look) would otherwise stay white under dark mode's white ink, since
+  `--q-header` / `--q-sidebar` are the theme's colours regardless of what mode is on. Set on the body,
+  which is nearer every bar than the root the theme writes them on.
+*/
+body.body--dark.body--header-light {
+  --q-header: #262624;
+}
+body.body--dark.body--sidebar-light {
+  --q-sidebar: #262624;
+}
+
+/*
+  Docmost's chrome sizes, in both themes: the 44px bar (`HeaderNav.vue`) with a 32px search field in
+  it, a smaller site name and quieter icon buttons, and the nav sidebar's rows at 14px.
+*/
+.site-header {
+  .site-title {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .w-toolbar .w-btn {
+    font-size: 12px;
+  }
+}
+
+.header-search-field:not(.header-search-field--row) {
+  height: 32px;
+  max-width: 360px;
+  margin-inline: auto;
+  border-radius: 6px;
+  font-size: 14px;
+
+  .header-search-lead {
+    font-size: 16px;
+  }
+}
+
+/* -> Docmost's page list: one line an entry, cut short with an ellipsis, under a 16px icon */
+.sidebar-nav .w-item {
+  .w-item-section--main,
+  .w-item-label {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .w-item-section--avatar .w-icon {
+    font-size: 16px;
+  }
+}
+
+/*
+  The top bar's buttons as Docmost's ActionIcons: 30px squares with a 6px corner, a 20px Tabler icon in
+  the chrome's grey, 10px apart -- where they were 40px circles in five colours, 16px apart.
+*/
+.site-header .header-icon-btn {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  margin-inline-start: 10px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 15px;
+  color: #495057 !important;
+
+  @at-root .body--dark & {
+    color: rgb(255 255 255 / 0.75) !important;
+  }
+
+  &:hover {
+    background-color: #f1f3f5;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.08);
+    }
+  }
+
+  &.account-avbtn {
+    margin-inline-start: 8px;
+    border-radius: 50%;
+  }
+}
+
+/*
+  The top bar, finished: a hairline under it so the bar reads as a bar rather than as the top of the
+  page, the dark theme's search field given the same outline the light one has, and the shortcut hint
+  drawn as a key rather than as a second pill inside the field.
+*/
+.site-header {
+  border-bottom: 1px solid $chrome-rule;
+
+  @at-root .body--dark & {
+    border-bottom-color: #3a3a37;
+  }
+}
+
+body.body--dark {
+  .header-search-field:not(.is-focused) {
+    border: 1px solid #4a4a46;
+    background-color: #2b2b29;
+    color: #c9c7c2;
+
+    &:hover {
+      background-color: #323230;
+    }
+  }
+
+  .header-search-field.is-focused {
+    border: 1px solid var(--q-primary);
+    box-shadow: 0 0 0 1px var(--q-primary);
+    background-color: #2b2b29;
+    color: #f0eee9;
+  }
+
+  .header-search-field--row {
+    background-color: #2b2b29;
+  }
+
+  .site-header .site-title {
+    color: #f0eee9;
+  }
+}
+
+.header-search-kbd {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: rgb(0 0 0 / 0.05);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.7;
+
+  @at-root .body--dark & {
+    background-color: rgb(255 255 255 / 0.08);
+  }
+}
+
+/* -> The account button: a ring on hover and while its menu is open, as Docmost's avatar has */
+.site-header .header-icon-btn.account-avbtn {
+  &:hover,
+  &[aria-expanded='true'] {
+    box-shadow: 0 0 0 2px #dee2e6;
+
+    @at-root .body--dark & {
+      box-shadow: 0 0 0 2px #4a4a46;
+    }
+  }
+}
+
+/*
+  Button states, in both themes. A `WBtn` drew only a hover: a press changed nothing, and in dark mode
+  the hover itself tinted with the button's own colour -- a dark grey on a dark page -- so a flat
+  button did not visibly react at all.
+
+  Solid buttons (the ones with an inline background) dim a touch while pressed. Flat buttons are
+  washed with white in dark mode, over the tint they would otherwise have, and a little more while
+  pressed. Keyboard focus gets a ring that shows on either surface.
+*/
+.w-btn:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.w-btn[style*='background-color']:not(:disabled):active {
+  filter: brightness(0.9);
+}
+
+.w-btn:focus-visible {
+  outline: 2px solid var(--color-primary-light);
+  outline-offset: 2px;
+}
+
+body.body--dark {
+  .w-btn:not([style*='background-color']):not(:disabled):hover {
+    background-color: rgb(255 255 255 / 0.1) !important;
+  }
+
+  .w-btn:not([style*='background-color']):not(:disabled):active {
+    background-color: rgb(255 255 255 / 0.18) !important;
+  }
+
+  .site-header .header-icon-btn:active,
+  .page-bar-btn:active {
+    background-color: rgb(255 255 255 / 0.18);
+  }
+}
+
+body:not(.body--dark) {
+  .site-header .header-icon-btn:active,
+  .page-bar-btn:active {
+    background-color: #e9ecef;
+  }
+}
+
+/*
+  Back to top: a small round button floating off the corner, as Docmost's is -- white with a hairline
+  and a soft shadow, a quiet icon, and a hover that lifts the tint. Not the old corner tab.
+*/
+.scroll-top-btn {
+  margin: 0 20px 20px 0;
+  border: 1px solid #dee2e6;
+  background-color: #fff !important;
+  color: #495057 !important;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+
+  &:hover {
+    background-color: #f1f3f5 !important;
+    color: #212529 !important;
+  }
+
+  &:active {
+    background-color: #e9ecef !important;
+  }
+
+  @at-root .body--dark & {
+    border-color: #4a4a46;
+    background-color: #323230 !important;
+    color: rgb(255 255 255 / 0.8) !important;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+
+    &:hover {
+      background-color: #3a3a37 !important;
+      color: #fff !important;
+    }
+
+    &:active {
+      background-color: #4a4a46 !important;
+    }
+  }
+}

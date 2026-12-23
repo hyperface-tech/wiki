@@ -59,7 +59,9 @@ export const HIGHLIGHTS = {
   /** Every open annotation on the page, with View All Annotations on. */
   shown: 'wiki-annotation-shown',
   /** Every resolved one, likewise -- still there to be found, and drawn as done. */
-  resolved: 'wiki-annotation-resolved'
+  resolved: 'wiki-annotation-resolved',
+  /** A moment's flash on the passage of a card just clicked in the margin. */
+  flash: 'wiki-annotation-flash'
 }
 
 /** The width of a card drawn beside a passage, which decides whether it fits beside it at all. */
@@ -68,6 +70,9 @@ export const CARD_WIDTH = 300
 /** Clear space between such a card and its passage, and between the card and the window's edge. */
 const CARD_GAP = 12
 const CARD_MARGIN = 16
+/** Under this window width the card is wider, since it has the whole width to itself anyway. */
+const PHONE_WIDTH = 600
+const PHONE_CARD_WIDTH = 380
 
 const canHighlight = typeof CSS !== 'undefined' && 'highlights' in CSS && 'Highlight' in window
 
@@ -365,7 +370,12 @@ export function scrollRangeIntoView(range) {
 export function placeBeside(range, { height = 150, floor = window.innerHeight } = {}) {
   const rects = range.getClientRects()
   const last = rects[rects.length - 1] ?? range.getBoundingClientRect()
-  const width = Math.min(CARD_WIDTH, window.innerWidth - CARD_MARGIN * 2)
+  const isPhone = window.innerWidth < PHONE_WIDTH
+  const width = Math.min(
+    isPhone ? PHONE_CARD_WIDTH : CARD_WIDTH,
+    window.innerWidth - CARD_MARGIN * 2
+  )
+  height = Math.min(height, window.innerHeight - CARD_MARGIN * 2)
 
   let left = last.right + CARD_GAP
   let top = last.top - 8
@@ -375,6 +385,36 @@ export function placeBeside(range, { height = 150, floor = window.innerHeight } 
   }
   top = Math.max(CARD_MARGIN, Math.min(top, floor - CARD_MARGIN - height))
   return { left: `${left}px`, top: `${top}px`, width: `${width}px` }
+}
+
+/**
+ * The reader's selection, cut down to `root`, or null when nothing in it is selected.
+ *
+ * A drag that runs past the end of the article into what follows it is still a passage of the
+ * article -- the overshoot is cut off rather than the whole drag refused. One that never touches the
+ * article at all is not.
+ */
+export function selectedRangeIn(root) {
+  const selection = window.getSelection()
+  if (!root || !selection || selection.rangeCount < 1 || selection.isCollapsed) {
+    return null
+  }
+  const range = selection.getRangeAt(0).cloneRange()
+  const article = document.createRange()
+  article.selectNodeContents(root)
+  if (
+    range.compareBoundaryPoints(Range.END_TO_START, article) >= 0 ||
+    range.compareBoundaryPoints(Range.START_TO_END, article) <= 0
+  ) {
+    return null
+  }
+  if (range.compareBoundaryPoints(Range.START_TO_START, article) < 0) {
+    range.setStart(article.startContainer, article.startOffset)
+  }
+  if (range.compareBoundaryPoints(Range.END_TO_END, article) > 0) {
+    range.setEnd(article.endContainer, article.endOffset)
+  }
+  return range.collapsed ? null : range
 }
 
 /**

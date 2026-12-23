@@ -944,6 +944,57 @@
   }
 }
 
+/*
+  A complete HTML block, drawn as the page draws it (`RawBlockView`): no frame and no header until
+  the pointer is over it, so it reads as part of the page, and its Edit HTML button then appears in the
+  corner.
+*/
+.visual-raw.is-drawn {
+  position: relative;
+  overflow: visible;
+  border-color: transparent;
+  border-style: dashed;
+
+  > .visual-node-header {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 1;
+    border: 1px solid $grey-4;
+    border-radius: 4px;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  &:hover {
+    border-color: $grey-4;
+
+    > .visual-node-header {
+      opacity: 1;
+    }
+  }
+}
+
+.visual-raw-preview {
+  overflow-x: auto;
+}
+
+.visual-raw-toggle {
+  margin-inline-start: auto;
+  border: 0;
+  padding: 0 2px;
+  background: transparent;
+  color: $primary;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+// -> `display: block` below would otherwise outrank the attribute
+.visual-raw [hidden] {
+  display: none !important;
+}
+
 .visual-raw-source {
   display: block;
   width: 100%;
@@ -1203,8 +1254,16 @@
   }
 }
 
+/*
+  The rule's gap carried by its wrapper as padding, the same 1.5em the page puts round it as margin,
+  so the editor and the page agree and the whole gap is somewhere a click selects the rule.
+*/
 .visual-hr {
-  padding: 0.5rem 0;
+  padding: 12px 0 8px;
+
+  > hr {
+    margin: 0;
+  }
 }
 
 .visual-icon {
@@ -1238,4 +1297,235 @@
   .body--dark & {
     background-color: $grey-9;
   }
+}
+
+/*
+  The editor drawn as the page it edits, the way Docmost does it: no standing toolbar and no insert
+  rail. Formatting comes up over selected text (`.visual-bubble`), and everything that is inserted is
+  in the slash menu, which carries every insert the rail had. Both bars stay in the markup, hidden, so
+  their keyboard-free fallbacks -- the table bar, the link bar -- keep the positions they measure from.
+*/
+.editor-visual-toolbar,
+.editor-visual-sidebar {
+  display: none !important;
+}
+
+/* No sheet on a desk in either theme: the page background goes edge to edge, as the article's does. */
+/* -> Under a theme class, as the sheet's own rules are, or they would win on specificity */
+.body--light .editor-visual {
+  --visual-page-bg: #fff;
+}
+.body--dark .editor-visual {
+  --visual-page-bg: #{$dark};
+}
+.body--light .editor-visual,
+.body--dark .editor-visual {
+  background-color: var(--visual-page-bg);
+
+  &-surface.is-centered {
+    background-color: var(--visual-page-bg);
+
+    &::before {
+      display: none;
+    }
+  }
+
+  .visual-editor-content {
+    padding-top: 2rem;
+  }
+}
+
+.body--light .editor-visual {
+
+  .visual-slash-menu {
+    border-color: #e9ecef;
+    border-radius: 8px;
+    box-shadow:
+      0 1px 3px rgb(0 0 0 / 0.05),
+      0 10px 15px -5px rgb(0 0 0 / 0.08),
+      0 7px 7px -5px rgb(0 0 0 / 0.04);
+  }
+
+  .visual-slash-item.is-active {
+    background: #f1f3f5;
+  }
+
+  .visual-slash-icon {
+    border-color: #dee2e6;
+    color: #495057;
+  }
+}
+
+/* The format bubble over a selection -- see `placeBubble` in `EditorVisual.vue`. */
+.visual-bubble {
+  position: absolute;
+  z-index: 6;
+  color: #495057;
+  font-size: 14px;
+
+  .body--dark & {
+    color: rgb(255 255 255 / 0.8);
+  }
+}
+
+.visual-bubble-bar,
+.visual-bubble-turn-list {
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.05),
+    0 10px 15px -5px rgb(0 0 0 / 0.08),
+    0 7px 7px -5px rgb(0 0 0 / 0.04);
+
+  .body--dark & {
+    border-color: $dark-3;
+    background: $dark-5;
+  }
+}
+
+.visual-bubble-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  white-space: nowrap;
+}
+
+.visual-bubble-btn,
+.visual-bubble-turn,
+.visual-bubble-turn-item {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: #f1f3f5;
+  }
+
+  &.is-active {
+    background: #e7f5ff;
+    color: #228be6;
+  }
+
+  .body--dark &:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+}
+
+.visual-bubble-btn {
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+}
+
+.visual-bubble-turn {
+  gap: 2px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  font-weight: 500;
+}
+
+.visual-bubble-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: #e9ecef;
+
+  .body--dark & {
+    background: $dark-3;
+  }
+}
+
+.visual-bubble-turn-list {
+  display: flex;
+  flex-direction: column;
+  width: 13rem;
+  margin-top: 4px;
+  padding: 4px;
+}
+
+.visual-bubble-turn-item {
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: start;
+
+  &.is-active {
+    background: transparent;
+    color: inherit;
+  }
+}
+
+/* The emoji picker's anchor at the caret -- see `openEmojiMenu` in `EditorVisual.vue`. */
+.visual-emoji-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/*
+  Room for the inline comments' margin (`PageAnnotationsLayer.vue`), as the article keeps it: the
+  cards' 300px and a gap off the right of the text, which stays centred in what is left. The rail
+  is placed against the surface, which is what scrolls with the document.
+*/
+.editor-visual-surface.has-annotation-rail {
+  > .visual-editor-content {
+    padding-inline: max(1rem, calc((100% - 332px - #{$content-centered-max-width}) / 2))
+      calc(max(1rem, calc((100% - 332px - #{$content-centered-max-width}) / 2)) + 332px);
+  }
+
+  // -> Over the editable, which spans the whole surface and would otherwise take every click on a card
+  > .page-annotations-rail {
+    z-index: 1;
+    top: 2rem;
+    right: 1rem;
+  }
+}
+
+/*
+  Docmost's measure in the editor as on the page (`.page-measure` in `_page-chrome.scss`): 804px of
+  text, centred, with the comments' margin beside it rather than out of it -- or the whole pane less
+  48px a side with Full width on. Under `.editor-visual` so it outranks the theme's centred measure
+  above, which it replaces.
+*/
+.editor-visual .editor-visual-surface > .visual-editor-content,
+.editor-visual .editor-visual-surface > .visual-editor-head {
+  padding-inline: max(1rem, calc((100% - 804px) / 2));
+}
+
+.editor-visual .editor-visual-surface.has-annotation-rail > .visual-editor-content,
+.editor-visual .editor-visual-surface.has-annotation-rail > .visual-editor-head {
+  padding-inline: max(1rem, calc((100% - 332px - 804px) / 2))
+    calc(max(1rem, calc((100% - 332px - 804px) / 2)) + 332px);
+}
+
+// -> Never more than the centred measure's own gap, or a narrow pane would come out narrower wide
+.editor-visual .editor-visual-surface.is-full-width > .visual-editor-content,
+.editor-visual .editor-visual-surface.is-full-width > .visual-editor-head {
+  padding-inline: min(48px, max(1rem, calc((100% - 804px) / 2)));
+}
+
+.editor-visual .editor-visual-surface.is-full-width.has-annotation-rail > .visual-editor-content,
+.editor-visual .editor-visual-surface.is-full-width.has-annotation-rail > .visual-editor-head {
+  padding-inline: min(48px, max(1rem, calc((100% - 332px - 804px) / 2)))
+    calc(min(48px, max(1rem, calc((100% - 332px - 804px) / 2))) + 332px);
+}
+
+/*
+  The title block over the text (`.visual-editor-head`): Docmost's 48px above the title and 30px
+  between it and the first line, the text's own top padding taken off so the two read as one page.
+*/
+.editor-visual .editor-visual-surface > .visual-editor-head {
+  flex: none;
+  padding-block: 48px 30px;
+}
+
+.editor-visual .editor-visual-surface > .visual-editor-head ~ .visual-editor-content {
+  padding-top: 0;
 }

@@ -61,22 +61,22 @@ body::-webkit-scrollbar-thumb {
 }
 
 .bg-dark-6 {
-  background-color: #070a0d;
+  background-color: #262624;
 }
 .bg-dark-5 {
-  background-color: #0d1117;
+  background-color: #2b2b29;
 }
 .bg-dark-4 {
-  background-color: #161b22;
+  background-color: #323230;
 }
 .bg-dark-3 {
-  background-color: #1e232a;
+  background-color: #3a3a37;
 }
 .bg-dark-2 {
-  background-color: #292f39;
+  background-color: #4a4a46;
 }
 .bg-dark-1 {
-  background-color: #343b48;
+  background-color: #5c5c57;
 }
 
 // ------------------------------------------------------------------
@@ -387,4 +387,9 @@ body::-webkit-scrollbar-thumb {
   .q-loading__backdrop {
     opacity: 0.75;
   }
+}
+
+/* -> A warm charcoal header in dark mode rather than the theme's black, to sit with the dark palette */
+body.body--dark:not(.body--header-light) {
+  --q-header: #262624;
 }

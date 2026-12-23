@@ -30,6 +30,9 @@
 </template>
 
 <script setup>
+/** Brand fills too light for white text (about 2:1): a solid button in one takes a dark ink instead. */
+const LIGHT_FILLS = new Set(['secondary', 'positive', 'warning'])
+
 import { computed } from 'vue'
 import WSpinner from './WSpinner.vue'
 
@@ -307,7 +310,11 @@ const styles = computed(() => {
   if (isSolid.value && props.color) {
     out.backgroundColor = `var(--color-${props.color})`
     // -> Solid buttons default to white text, matching the palette's intended contrast
-    out.color = `var(--color-${props.textColor ?? 'white'})`
+    out.color = props.textColor
+      ? `var(--color-${props.textColor})`
+      : LIGHT_FILLS.has(props.color)
+        ? '#04332a'
+        : 'var(--color-white)'
   } else if (props.color || props.textColor) {
     out.color = `var(--color-${props.textColor ?? props.color})`
   }

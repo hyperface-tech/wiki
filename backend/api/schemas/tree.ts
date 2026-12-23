@@ -121,6 +121,21 @@ export async function registerSchemas(app: FastifyInstance): Promise<void> {
       isFolder: {
         type: 'boolean',
         description: 'Whether there is a folder at this path to descend into.'
+      },
+      pageId: {
+        type: ['string', 'null'],
+        format: 'uuid',
+        description: "The page's id. Null for a folder with no page at its path."
+      },
+      folderId: {
+        type: ['string', 'null'],
+        format: 'uuid',
+        description: "The folder's id. Null for a page with no folder at its path."
+      },
+      status: {
+        type: ['string', 'null'],
+        enum: ['draft', 'readyForReview', 'verified', null],
+        description: "The page's status. Null for a folder with no page at its path."
       }
     }
   })

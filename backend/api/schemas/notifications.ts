@@ -12,7 +12,7 @@ export async function registerSchemas(app: FastifyInstance): Promise<void> {
       category: {
         type: 'string',
         description:
-          'What kind of notification this is: `watchedPage`, `watchedPageComment`, `commentReply`, `mention`, `reviewRequested`, `pageCreated` or `pageDeleted`.'
+          'What kind of notification this is: `watchedPage`, `watchedPageComment`, `commentReply`, `commentLinked`, `mention`, `reviewRequested`, `pageCreated` or `pageDeleted`.'
       },
       variant: {
         type: 'string',

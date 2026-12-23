@@ -5,7 +5,7 @@
     shorter than the header proper, so the two read as a bar and a drawer under it rather than as
     two headers.
   -->
-  <w-toolbar :style="{ height: row ? `52px` : `64px` }" v-if="siteStore.features.search">
+  <w-toolbar :style="{ height: row ? `52px` : `44px` }" v-if="siteStore.features.search">
     <!--
       The positioning context for the panel below, and the width it matches. The toolbar cannot be
       it: the panel would then span the toolbar's padding as well, and with no positioned ancestor

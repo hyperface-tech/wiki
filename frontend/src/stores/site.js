@@ -5,6 +5,7 @@ import { sortBy } from 'es-toolkit/array'
 import { useCommonStore } from './common'
 import { useFlagsStore } from './flags'
 import { useUserStore } from './user'
+import { isLightColor } from '@/helpers/accessibility'
 
 /**
  * Turn the site's active locale CODES into the descriptors the UI reads.
@@ -296,6 +297,9 @@ export const useSiteStore = defineStore('site', {
     }
   }),
   getters: {
+    /** A light header or sidebar colour, which the chrome then draws in dark ink (`_chrome-light.scss`). */
+    headerIsLight: (state) => isLightColor(state.theme.colorHeader),
+    sidebarIsLight: (state) => isLightColor(state.theme.colorSidebar),
     /**
      * The maintenance mode as it applies to this reader: the site's own, or `off` when they bypass
      * it. `restricted` is what swaps every screen but the login for the maintenance page (`App.vue`).

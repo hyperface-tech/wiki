@@ -84,6 +84,14 @@
           </w-item-section>
           <w-item-section>{{ t('common.header.admin') }}</w-item-section>
         </w-item>
+        <w-item clickable @click="appearance.toggle">
+          <w-item-section avatar>
+            <w-icon :name="appearance.isDark ? `tabler:sun` : `tabler:moon`" class="text-grey-7" />
+          </w-item-section>
+          <w-item-section>{{
+            appearance.isDark ? t('common.header.lightTheme') : t('common.header.darkTheme')
+          }}</w-item-section>
+        </w-item>
         <w-separator class="my-2" />
         <!--
           The account rows, flattened into this list rather than opened as a second submenu: they are two
@@ -121,6 +129,8 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useAppearanceToggle } from '@/composables/appearance'
+
 import { useLiveNoteStore } from '@/stores/liveNote'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useUserStore } from '@/stores/user'
@@ -138,6 +148,7 @@ import PageNewMenu from '@/components/PageNewMenu.vue'
 
 // STORES
 
+const appearance = useAppearanceToggle()
 const liveNoteStore = useLiveNoteStore()
 const userStore = useUserStore()
 const notificationsStore = useNotificationsStore()

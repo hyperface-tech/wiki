@@ -31,17 +31,20 @@
         :anchor-x="null"
         target=".page-container-scrl">
         <w-btn
-          class="corner-btn corner-btn--right"
-          icon="la:arrow-up"
-          color="primary"
+          class="scroll-top-btn"
+          icon="tabler:arrow-up"
+          :aria-label="t(`common.page.scrollToTop`)"
+          flat
           round
-          size="md" />
+          size="sm" />
       </w-page-scroller>
     </w-page-container>
   </w-layout>
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
+
 import { useMinWidth } from '@/composables/screen'
 import { useMeta } from '@/composables/meta'
 
@@ -54,6 +57,10 @@ import HeaderNav from '@/components/HeaderNav.vue'
 // STORES
 
 const siteStore = useSiteStore()
+
+// I18N
+
+const { t } = useI18n()
 
 // META
 

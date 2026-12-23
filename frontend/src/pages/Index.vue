@@ -17,12 +17,11 @@
             in it -- see `composables/collapsingChrome.js` -->
     <div
       ref="breadcrumbBar"
-      class="page-breadcrumbs py-1 px-4 sm:py-2 flex flex-wrap"
-      :class="{ 'chrome-collapsible': isChromeActive, 'is-collapsed': isChromeCollapsed }"
+      class="page-breadcrumbs page-bar px-4 flex flex-nowrap items-center"
       @focusin="expandChrome"
       :lang="commonStore.locale"
       :dir="siteStore.localeDir(commonStore.locale)"
-      v-if="!editorStore.isActive && !pageStore.notFound">
+      v-if="!pageStore.notFound && (!editorStore.isActive || titleInEditor)">
       <div class="min-w-0 flex-1">
         <w-breadcrumbs
           :items="breadcrumbs"
@@ -31,7 +30,7 @@
           <template #separator><w-icon :name="crumbSeparator" /></template>
         </w-breadcrumbs>
       </div>
-      <div class="flex-none flex items-center justify-end gap-3">
+      <div class="page-bar-actions flex-none flex items-center justify-end">
         <!--
           Beside the date because both say what state the page is in, where the header's row is what
           can be done with it. Whoever is looking at an unpublished page can already see it, so the
@@ -51,19 +50,63 @@
           is a lot of room for something a reader is not here for -- and the trail itself is how they get
           back out, so that is what the bar keeps.
         -->
-        <div class="text-caption text-grey-6 hidden sm:block">
-          <i18n-t keypath="common.page.lastModified">
-            <template #date>
-              <strong>{{ lastModified }}</strong>
-            </template>
-          </i18n-t>
-        </div>
+        <!--
+          The page bar's end, as Docmost lays it out: what can be done with the page (the header in its
+          `bar` form -- Edit, watch, print, export, review), then the views and panels that used to be
+          tabs and a column, then everything else behind one menu.
+        -->
+        <page-header bar>
+          <template #views>
+            <w-btn
+              v-if="showTalkTab"
+              class="page-bar-btn"
+              :class="{ 'is-active': sidePanel === `talk` }"
+              flat
+              dense
+              icon="tabler:message"
+              :aria-label="t(`common.comments.commentsTitle`)"
+              :aria-pressed="sidePanel === `talk`"
+              @click="toggleSidePanel(`talk`)">
+              <w-badge
+                v-if="pageStore.commentsCount > 0"
+                class="page-bar-count"
+                rounded
+                floating
+                :label="pageStore.commentsCount" />
+              <w-tooltip>{{ t('common.comments.commentsTitle') }}</w-tooltip>
+            </w-btn>
+            <w-btn
+              v-if="showLinksTab"
+              class="page-bar-btn"
+              :class="{ 'is-active': sidePanel === `links` }"
+              flat
+              dense
+              icon="tabler:topology-star-3"
+              :aria-label="t(`common.page.tabLinks`)"
+              :aria-pressed="sidePanel === `links`"
+              @click="toggleSidePanel(`links`)">
+              <w-tooltip>{{ t('common.page.tabLinks') }}</w-tooltip>
+            </w-btn>
+            <w-btn
+              v-if="showSidebar && tocIsPanel"
+              class="page-bar-btn"
+              :class="{ 'is-active': tocPanelIsOpen }"
+              flat
+              dense
+              icon="tabler:list"
+              :aria-label="t(`common.page.contents`)"
+              :aria-expanded="tocPanelIsOpen"
+              @click="toggleTocPanel">
+              <w-tooltip>{{ t('common.page.contents') }}</w-tooltip>
+            </w-btn>
+          </template>
+        </page-header>
       </div>
     </div>
     <!-- -> Shrunk rather than put away like the bars above it: it is what says which page this is.
             How far is the tier's, in `_page-chrome.scss`. Same state, same file -->
     <page-header
-      v-if="!pageStore.notFound"
+      v-if="!pageStore.notFound && editorStore.isActive && !titleInEditor"
       :class="{
         'is-aligned': headerBounds !== null,
         'is-collapsible': isChromeActive,
@@ -82,7 +125,10 @@
     <!-- -> `min-h-0` so the columns inside can be shorter than their content and scroll -->
     <div
       class="page-container flex min-h-0 flex-nowrap items-stretch"
-      :class="{ 'page-container--edge-left': articleEdgeIsLeft }"
+      :class="{
+        'page-container--edge-left': articleEdgeIsLeft,
+        'has-comments-panel': sidePanel !== null
+      }"
       style="flex: 1 1 100%">
       <!--
         `flex flex-col min-h-0`: the strip below is fixed to the top of this column and the scrolling
@@ -93,28 +139,14 @@
       <div
         class="min-w-0 flex-1 flex flex-col min-h-0"
         :style="tocSide === `left` ? `order: 2;` : `order: 1;`">
-        <!--
-          Article / Talk / Links, above the content and only where there is somewhere else to go: the
-          talk page needs the built-in comments provider on a page that takes comments, for a reader
-          the page rules let read them, and the links list needs a page that exists. Every other
-          comments provider draws itself UNDER the article instead -- see `PageCommentsEmbed.vue` --
-          so on those sites the strip is Article and Links.
-
-          `activeView` and not `state.view`: what the strip highlights has to be what is drawn below
-          it, and a `#links` fragment followed to a page with no such tab is drawn as the article.
-
-          Outside the scrolling box rather than at the top of it, which is also what makes an anchor
-          land where it should: the scrollport starts under the strip, so a heading jumped to is not
-          jumped to underneath it.
-        -->
-        <page-view-tabs
-          v-if="showTalkTab || showLinksTab"
-          :model-value="activeView"
-          :talk="showTalkTab"
-          :links="showLinksTab"
-          :idea="isIdea"
-          @update:model-value="switchView" />
-        <component :is="editorComponents[editorStore.editor]" v-if="editorStore.isActive" />
+        <component :is="editorComponents[editorStore.editor]" v-if="editorStore.isActive">
+          <template v-if="titleInEditor" #head><page-header fields /></template>
+        </component>
+        <!-- -> The page's tags under the text while editing, as Confluence has its labels there -->
+        <div v-if="editorStore.isActive && canEditTags" class="page-edit-tags">
+          <w-icon name="tabler:tag" size="16px" />
+          <page-tags class="min-w-0 flex-1" edit menu-up />
+        </div>
         <!--
           The lock screen, in place of the article. There is nothing to hide here: the server sent no
           body at all, so this is the whole of what arrived for a protected page.
@@ -188,9 +220,8 @@
         <w-scroll-area
           class="page-container-scrl page-article-col flex-1 min-h-0"
           :class="{
-            'is-talk': activeView === `talk`,
             'is-feedback-board': isFeedbackBoard,
-            'is-idea': isIdea && activeView === `article`,
+            'is-idea': isIdea,
             'is-annotating': isAnnotating,
             'is-picking': isAnnotating && annotator?.isPicking
           }"
@@ -209,14 +240,19 @@
               own margins with it: hidden, it would still be holding the 1.5rem it puts between
               itself and what follows.
             -->
-            <site-banner v-if="activeView === `article`" />
+            <site-banner />
             <!--
               Everything below the banner, held to a measure when the theme asks for the content centered
               (`contentWidth`, see `_page-chrome.scss`). One box rather than a width on each piece: the
               blog byline is inline and cannot be centered as a box of its own. The banner stays outside,
               since it is the lid of the column and is drawn to its edges whatever the theme says.
             -->
-            <div class="page-measure">
+            <div
+              class="page-measure"
+              :class="{
+                'has-annotation-rail': annotationsLayer?.marginMode,
+                'is-full-width': fullWidth
+              }">
               <!--
                 That this page is a post, and of what. A wiki page and a blog post look identical
                 otherwise -- the breadcrumbs above name the folder rather than the blog, and nothing
@@ -225,24 +261,12 @@
                 Above the article rather than below it, because it is context for what follows; a link
                 rather than a label, since the blog is where the rest of the posts are.
               -->
-              <router-link
-                class="page-blog-byline"
-                v-if="pageStore.blog && activeView === `article`"
-                :to="blogHref">
+              <router-link class="page-blog-byline" v-if="pageStore.blog" :to="blogHref">
                 <w-icon name="la:newspaper" size="sm" />
                 <span class="pl-2">{{
                   t('common.blog.postedIn', { blog: pageStore.blog.title })
                 }}</span>
               </router-link>
-              <!--
-                `v-show` rather than `v-if` on the article below, so that leaving the discussion and
-                coming back does not re-run the page's own scripts or lose where the reader was in it.
-              -->
-              <page-talk
-                v-if="activeView === `talk`"
-                ref="talkView"
-                :content-root="pageContents"
-                @locate-annotation="locateAnnotation" />
               <!--
                 Picking passages of the article to post as a comment, started from the Talk view's column.
                 Over the article and only while it is the view on screen: the panel and the card it draws
@@ -260,10 +284,18 @@
                 it is switched on, whichever view is showing -- it is turned off from the Talk view, not by
                 leaving the article -- and drawing only over the article.
               -->
-              <page-annotations-layer
-                v-if="state.showAnnotations"
+              <page-selection-comment
+                v-if="canCommentOnSelection"
                 :root="pageContents"
-                :active="activeView === `article`"
+                :content-revision="state.contentRevision"
+                @posted="onSelectionCommentPosted" />
+              <page-annotations-layer
+                v-if="state.showAnnotations && showTalkTab"
+                :margin="sidePanel === null"
+                :key="route.path"
+                ref="annotationsLayer"
+                :root="pageContents"
+                active
                 :interactive="!isAnnotating"
                 :reveal-id="state.revealAnnotationId"
                 :content-revision="state.contentRevision"
@@ -280,14 +312,11 @@
                 :locale="pageStore.locale"
                 :resolve-term-id="resolveGlossaryTermId"
                 @open="openGlossaryLink" />
-              <page-links v-if="activeView === `links`" />
               <!--
                 A blog's front page, which has no article to draw: its posts are what stands in place of
                 one. Inside the scrolling column and not instead of it, unlike a redirection -- a blog is
                 somewhere a reader stays, scrolls, and reaches the footer at the bottom of.
 
-                No `activeView` test, unlike the article below: a blog shows neither tab (see
-                `showTalkTab`), so there is no other view for this column to be on.
               -->
               <page-blog v-if="isBlog" />
               <!--
@@ -306,15 +335,22 @@
                 The head of an idea on a feedback board, over its article: the vote, where it stands
                 and what can be done about it. See `PageFeedbackIdea.vue`.
               -->
-              <page-feedback-idea
-                v-if="isIdea && activeView === `article`"
-                @changed="onIdeaChanged" />
+              <page-feedback-idea v-if="isIdea" @changed="onIdeaChanged" />
               <!-- -> What a lifecycle rule put over the article, until somebody marks it reviewed -->
-              <page-lifecycle-banner v-if="pageStore.lifecycleBanner && activeView === `article`" />
+              <page-lifecycle-banner v-if="pageStore.lifecycleBanner" />
               <!--
                 Delegated rather than bound per link: the anchors are written by `v-html`, so there is
                 nothing here to put a handler on, and they are replaced wholesale on every render.
               -->
+              <!-- -> The title as Docmost sets it: the first thing in the text column, above the byline -->
+              <h1
+                v-if="!isBlog && !isFeedbackBoard"
+                class="page-doc-title"
+                :lang="pageStore.locale"
+                :dir="siteStore.localeDir(pageStore.locale)">
+                {{ pageStore.title }}
+              </h1>
+              <page-byline v-if="!isBlog && !isFeedbackBoard && !isIdea" :meta="showLastEditedBy" />
               <!-- -> Written in the page's own language and direction, which need not be the interface's -->
               <div
                 class="page-contents"
@@ -325,7 +361,7 @@
                 :lang="pageStore.locale"
                 :dir="siteStore.localeDir(pageStore.locale)"
                 ref="pageContents"
-                v-show="activeView === `article` && !isBlog && !isFeedbackBoard"
+                v-show="!isBlog && !isFeedbackBoard"
                 v-html="pageStore.render"
                 @click="onContentClick" />
               <!--
@@ -336,9 +372,7 @@
               -->
               <div
                 class="page-relations"
-                v-if="
-                  pageStore.relations && pageStore.relations.length > 0 && activeView === `article`
-                ">
+                v-if="pageStore.relations && pageStore.relations.length > 0">
                 <w-separator class="my-6" />
                 <div class="flex flex-wrap">
                   <div class="min-w-0 flex-1 text-left" v-if="relationsLeft.length > 0">
@@ -405,6 +439,12 @@
                 comments are the conversation about the idea, read as the rest of it. See
                 `showInlineTalk`.
               -->
+              <page-reactions v-if="showReactions" />
+              <!-- -> The page's tags under its text, as Confluence lists a page's labels -->
+              <div v-if="showEndTags" class="page-end-tags">
+                <w-icon name="tabler:tag" size="16px" />
+                <page-tags />
+              </div>
               <page-talk
                 v-if="showInlineTalk"
                 ref="inlineTalk"
@@ -453,7 +493,7 @@
         v-if="showSidebar"
         :lang="pageStore.locale"
         :dir="siteStore.localeDir(pageStore.locale)"
-        :class="{ 'is-open': tocPanelIsOpen }"
+        :class="{ 'is-open': tocPanelIsOpen, 'is-panel': tocIsPanel }"
         :style="tocSide === `left` ? `order: 1;` : `order: 2;`"
         @click="onSidebarClick">
         <!--
@@ -466,66 +506,6 @@
         <page-blog-sidebar v-if="isBlog" />
         <!-- -> A board's, likewise: where its ideas stand and what they are about -->
         <page-feedback-sidebar v-else-if="isFeedbackBoard" />
-        <!--
-          The Talk view's column: what can be started from it, in place of the contents, tags, rating
-          and last editor, which are all about the article and are not what is on screen.
-        -->
-        <div v-else-if="activeView === `talk`" class="page-talk-actions">
-          <!-- -> Headed the way the article's column is ("Contents"), so the two read as one column
-                  that changed what it holds -->
-          <div class="page-talk-actions-title">
-            <w-icon class="me-2" name="la:comments" color="grey" />
-            <div class="text-caption text-grey-7">{{ t('common.comments.commentsTitle') }}</div>
-          </div>
-          <w-btn
-            class="acrylic-btn"
-            flat
-            no-caps
-            color="primary"
-            icon="la:comment-medical"
-            :label="t('common.comments.newComment')"
-            :disable="!talkView?.canStartComment"
-            @click="startNewComment" />
-          <w-separator class="page-talk-actions-sep" />
-          <div class="page-talk-actions-title">
-            <w-icon class="me-2" name="la:sticky-note" color="grey" />
-            <div class="text-caption text-grey-7">{{ t('common.comments.annotationsTitle') }}</div>
-          </div>
-          <w-btn
-            class="acrylic-btn"
-            flat
-            no-caps
-            color="primary"
-            icon="la:highlighter"
-            :label="t('common.comments.newAnnotation')"
-            :disable="!talkView?.canStartAnnotation"
-            @click="startAnnotating" />
-          <!-- -> Only something to show where there is a passage still in the page to show; turning it
-                  off is always on offer while it is on -->
-          <w-btn
-            class="acrylic-btn"
-            flat
-            no-caps
-            :color="dark.isActive ? `indigo-4` : `indigo`"
-            :icon="state.showAnnotations ? `la:eye-slash` : `la:eye`"
-            :label="
-              state.showAnnotations
-                ? t('common.comments.hideAllAnnotations')
-                : t('common.comments.viewAllAnnotations')
-            "
-            :disable="!state.showAnnotations && !talkView?.annotationCount"
-            @click="toggleAllAnnotations">
-            <!-- -> How many there are to show: the passages still in the article, open and resolved -->
-            <template #append>
-              <w-badge
-                v-if="talkView?.annotationCount > 0"
-                class="page-talk-actions-count"
-                rounded
-                :color="dark.isActive ? `indigo-4` : `indigo`"
-                :label="talkView.annotationCount" />
-            </template>
-          </w-btn>
-        </div>
         <template v-else>
           <template v-if="showToc">
             <!-- TOC -->
@@ -669,31 +649,54 @@
         </template>
       </div>
       <!-- -> Every action on it acts on a page: there is none here to edit, share, rate or delete -->
-      <page-actions-col v-if="!pageStore.notFound" :side="railSide" />
+      <page-actions-col v-if="!pageStore.notFound && editorStore.isActive" :side="railSide" />
+      <!--
+        The sidebar, Docmost's aside: the Talk view or the Links view in a column fixed to the window's
+        right, so either is read beside the article rather than instead of it.
+      -->
+      <aside v-if="sidePanel !== null" class="page-comments-panel" :aria-label="sidePanelTitle">
+        <div class="page-comments-panel-head">
+          <span class="flex-1">{{ sidePanelTitle }}</span>
+          <w-btn
+            v-if="sidePanel === `talk`"
+            class="page-bar-btn"
+            flat
+            dense
+            icon="tabler:message-plus"
+            :disable="!talkView?.canStartComment"
+            :aria-label="t(`common.comments.newComment`)"
+            @click="startNewComment">
+            <w-tooltip>{{ t('common.comments.newComment') }}</w-tooltip>
+          </w-btn>
+          <w-btn
+            v-if="sidePanel === `talk`"
+            class="page-bar-btn"
+            flat
+            dense
+            icon="tabler:highlight"
+            :disable="!talkView?.canStartAnnotation"
+            :aria-label="t(`common.comments.newAnnotation`)"
+            @click="startAnnotating">
+            <w-tooltip>{{ t('common.comments.newAnnotation') }}</w-tooltip>
+          </w-btn>
+          <w-btn
+            class="page-bar-btn"
+            flat
+            dense
+            icon="tabler:x"
+            :aria-label="t(`common.actions.close`)"
+            @click="state.sidePanel = null" />
+        </div>
+        <page-talk
+          v-if="sidePanel === `talk`"
+          ref="talkView"
+          :content-root="pageContents"
+          @locate-annotation="locateAnnotation" />
+        <page-links v-else />
+      </aside>
     </div>
-    <!--
-      What opens that panel, in the bottom-right corner -- the corner `MainLayout` gives to scroll-to-top,
-      which stands down below 750px so that this can have it. Same position and the same `.corner-btn`
-      shape (declared in `MainLayout`, which is always mounted above this view), so the two read as one
-      button that changes what it does rather than as two buttons fighting for a corner.
-
-      Not gated on having scrolled, as scroll-to-top is: the contents are how a reader decides where to go
-      in a long page, and that is most useful before they have gone anywhere.
-    -->
-    <transition name="toc-open-btn">
-      <div v-if="showTocPanelBtn" class="fixed bottom-0 right-0 z-30">
-        <w-btn
-          class="corner-btn corner-btn--right"
-          icon="mdi:file-tree"
-          color="primary"
-          round
-          size="md"
-          :aria-label="t(`common.page.contents`)"
-          :aria-expanded="tocPanelIsOpen"
-          @click="openTocPanel" />
-      </div>
-    </transition>
     <side-dialog />
+    <comment-link-hover />
   </w-page>
 </template>
 
@@ -720,6 +723,7 @@ import {
   useCollapsingChrome
 } from '@/composables/collapsingChrome'
 import { useMeta } from '@/composables/meta'
+import { usePageFullWidth } from '@/composables/pageFullWidth'
 import { useMinWidth } from '@/composables/screen'
 import { usePageScripts } from '@/composables/pageScripts'
 import { notify } from '@/composables/notify'
@@ -755,15 +759,16 @@ import { usePageStore } from '@/stores/page'
 import { useSiteStore } from '@/stores/site'
 import { useUserStore } from '@/stores/user'
 
+import CommentLinkHover from '@/components/CommentLinkHover.vue'
 import FooterNav from '@/components/FooterNav.vue'
 import LoadingGeneric from '@/components/LoadingGeneric.vue'
 import PageActionsCol from '@/components/PageActionsCol.vue'
+import PageByline from '@/components/PageByline.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PageRedirect from '@/components/PageRedirect.vue'
 import PageTags from '@/components/PageTags.vue'
 import PageToc from '@/components/PageToc.vue'
 import PageUnlockDialog from '@/components/PageUnlockDialog.vue'
-import PageViewTabs from '@/components/PageViewTabs.vue'
 import SideDialog from '@/components/SideDialog.vue'
 import SiteBanner from '@/components/SiteBanner.vue'
 
@@ -772,6 +777,7 @@ import SiteBanner from '@/components/SiteBanner.vue'
   renderer with it -- so they are fetched when a site actually uses a provider rather than shipped in
   the chunk every reader downloads to read a page.
 */
+const PageReactions = defineAsyncComponent(() => import('@/components/PageReactions.vue'))
 const PageTalk = defineAsyncComponent({
   loader: () => import('@/components/PageTalk.vue'),
   loadingComponent: LoadingGeneric
@@ -779,6 +785,9 @@ const PageTalk = defineAsyncComponent({
 const PageCommentsEmbed = defineAsyncComponent(() => import('@/components/PageCommentsEmbed.vue'))
 /* -> Likewise, and only once somebody actually starts annotating, or asks to see the annotations */
 const PageAnnotator = defineAsyncComponent(() => import('@/components/PageAnnotator.vue'))
+const PageSelectionComment = defineAsyncComponent(
+  () => import('@/components/PageSelectionComment.vue')
+)
 const PageAnnotationsLayer = defineAsyncComponent(
   () => import('@/components/PageAnnotationsLayer.vue')
 )
@@ -930,24 +939,21 @@ const state = reactive({
   /** A rating is on its way to the server, which holds the controls still until it answers. */
   ratingBusy: false,
   /**
-   * Which view the reader is on: `article`, `talk` or `links`.
-   *
-   * Local to the view rather than in the store, and re-read from the URL on every page change:
-   * arriving at a page means arriving at what it says, and a reader who went to read one discussion
-   * has not asked to land on the discussion of the next page they open -- unless the link they
-   * followed said so, which is what `#talk` is (see `viewFromHash`).
-   */
-  view: viewFromHash(),
-  /**
    * Whether passages of the article are being picked for a comment -- see `PageAnnotator.vue`. Never
    * carried from one page to the next: the passages are ranges into this page's render.
    */
   annotating: false,
   /**
-   * Whether every annotation is painted over the article -- View All Annotations. Stays on across the
-   * two views until it is turned off, and off again on another page, whose annotations these are not.
+   * Whether every annotation is painted over the article, with a margin of cards beside it on a wide
+   * window. On by default, wherever the reader may read the discussion (`showTalkTab`); Hide All in the
+   * Talk view's column turns it off until it is turned back on.
    */
-  showAnnotations: false,
+  showAnnotations: true,
+  /**
+   * What the sidebar on the right holds, opened from the page bar: `talk`, `links`, or nothing. Read
+   * from the URL on arrival, so a link to the discussion or to one comment in it opens it (`panelFromHash`).
+   */
+  sidePanel: panelFromHash(),
   /**
    * Bumped whenever the glossary links in the article change under the same render, which the
    * annotation components find their passages again on -- see `helpers/glossaryLinker.js`.
@@ -966,6 +972,8 @@ const talkView = ref(null)
 const inlineTalk = ref(null)
 /** The annotator while it is open, which knows whether leaving would throw anything away. */
 const annotator = ref(null)
+/** Every annotation over the article, which is loaded again after one is posted from a selection. */
+const annotationsLayer = ref(null)
 
 // COMPUTED
 
@@ -977,7 +985,6 @@ const annotator = ref(null)
  * scroll-to-top gives up this corner — and so does `$toc-overlay-max` in the stylesheet below.
  */
 const isAtLeast750 = useMinWidth(750)
-const tocIsPanel = computed(() => !isAtLeast750.value)
 
 /*
   The side of the article the contents column is on, for the page's locale -- the one the column is
@@ -987,12 +994,6 @@ const tocSide = computed(() => siteStore.tocSide(pageStore.locale))
 
 /** Whether the contents panel is on screen. Never true while the contents are a column. */
 const tocPanelIsOpen = computed(() => tocIsPanel.value && showSidebar.value && state.tocPanelOpen)
-
-/*
-  The opener: only where the contents are a panel, only on a page that has one to show, and not while it is
-  already open -- the scrim is what closes it then, and the button would be behind the panel in any case.
-*/
-const showTocPanelBtn = computed(() => tocIsPanel.value && showSidebar.value && !state.tocPanelOpen)
 
 /*
   The side of the page the actions rail is on (`PageActionsCol`): the far end from where the interface's
@@ -1043,6 +1044,15 @@ const isBlog = computed(() => pageStore.editor === 'blog')
  * article -- see `PageFeedback.vue`. An idea on the board is an ordinary page and is not this.
  */
 const isFeedbackBoard = computed(() => pageStore.editor === 'feedback')
+
+/*
+  A panel everywhere, opened from the page bar, the way Docmost shows a table of contents -- except where
+  the column holds a blog's or a feedback board's own controls, which stay a column from 750px up.
+
+  Below `isBlog` and `isFeedbackBoard`, which it reads: `articleEdgeIsLeft`'s watcher asks for it
+  during setup.
+*/
+const tocIsPanel = computed(() => !isAtLeast750.value || !(isBlog.value || isFeedbackBoard.value))
 
 /**
  * Whether the page on screen is an idea on a feedback board: an article with the board's head over it
@@ -1102,6 +1112,15 @@ const showSidebar = computed(() => {
  * content width) -- so that a header starting far to the left of it would read as belonging to
  * something else. Not in the editor, which replaces the column the body is in.
  */
+/**
+ * In the visual editor the title and description are the document's first lines, as Docmost writes
+ * them: `PageHeader` with `fields`, in the editor's `head` slot, with the editing actions in the page
+ * bar. The markdown editor keeps the full-width header over its two panes.
+ */
+const titleInEditor = computed(
+  () => editorStore.isActive && editorStore.editor === 'visual' && !pageStore.notFound
+)
+
 const alignsHeader = computed(
   () => (isFeedbackBoard.value || isCentered.value) && !editorStore.isActive && !pageStore.notFound
 )
@@ -1126,15 +1145,14 @@ let headerBoundsObserver = null
 function measureHeaderBounds() {
   const scroller = pageScroller.value?.$el
   const row = scroller?.closest('.page-container')
-  const body = scroller?.querySelector(
-    isFeedbackBoard.value ? '.page-feedback-frame' : '.page-measure'
-  )
-  if (!alignsHeader.value || !row || !body) {
+  const bodyRect = scroller
+    ?.querySelector(isFeedbackBoard.value ? '.page-feedback-frame' : '.page-measure')
+    ?.getBoundingClientRect()
+  if (!alignsHeader.value || !row || !bodyRect) {
     headerBounds.value = null
     return
   }
   const rowRect = row.getBoundingClientRect()
-  const bodyRect = body.getBoundingClientRect()
   // -> From the header's starting side, which is the interface's: see `PageHeader.vue`
   const inset = Math.round(
     siteStore.localeDir(commonStore.locale) === 'rtl'
@@ -1210,6 +1228,16 @@ const showToc = computed(() => {
   typed into away with it. That only arises mid-edit -- with no tags to start from there is no edit
   button to reach the mode through.
 */
+/** Tags are also listed under the article, read only: editing stays with the sidebar's. */
+const showEndTags = computed(
+  () =>
+    pageStore.showTags &&
+    pageStore.tags?.length > 0 &&
+    !editorStore.isActive &&
+    !pageStore.notFound &&
+    !pageStore.isLocked &&
+    !isFeedbackBoard.value
+)
 const showTags = computed(() => {
   return pageStore.showTags && (pageStore.tags?.length > 0 || state.tagEditMode)
 })
@@ -1306,8 +1334,7 @@ const canCreatePage = computed(
   refuses it until the page is unlocked -- after which the page is loaded again, unlocked, and the tab
   is there.
 
-  With no tab, the article is simply the view, which is why everything below tests
-  `activeView` rather than the view alone -- see the computed below it.
+  Without it there is no comments button in the page bar, and a `#talk` link opens no sidebar.
 */
 const showTalkTab = computed(
   () =>
@@ -1364,24 +1391,6 @@ const showLinksTab = computed(
 )
 
 /*
-  The view actually on screen, which is the one asked for only where it exists.
-
-  `state.view` is what the URL and the strip say; this is what is drawn. The two differ whenever a
-  fragment names a view this page does not have -- `#talk` on a page with comments switched off,
-  `#links` while the editor is open -- and without the coercion that is a column with nothing in it,
-  since each view is drawn on its own condition and none of them would match.
-*/
-const activeView = computed(() => {
-  if (state.view === 'talk' && showTalkTab.value) {
-    return 'talk'
-  }
-  if (state.view === 'links' && showLinksTab.value) {
-    return 'links'
-  }
-  return 'article'
-})
-
-/*
   -> Collapsing chrome
   The breadcrumbs and the page header giving way to the article as it is scrolled, along with the
   layout's site header below desktop width -- `composables/collapsingChrome.js` has the why, the how,
@@ -1396,14 +1405,17 @@ const {
   isCollapsed: isChromeCollapsed,
   expand: expandChrome
 } = useCollapsingChrome()
-const isChromeActive = computed(() => !editorStore.isActive)
+const isChromeActive = computed(() => false)
+
+/** The page bar menu's Full width switch -- see `composables/pageFullWidth.js`. */
+const fullWidth = usePageFullWidth()
 const breadcrumbBar = ref(null)
 
 trackChromeScroll(() => pageScroller.value?.$el)
 exposeChromeHeight(() => breadcrumbBar.value)
 
 watch(
-  () => [route.path, activeView.value, editorStore.isActive],
+  () => [route.path, editorStore.isActive],
   () => expandChrome()
 )
 
@@ -1414,9 +1426,10 @@ watch(
 */
 const showInlineTalk = computed(
   () =>
-    isIdea.value &&
-    // -> Part of the idea, so it goes with it when the reader switches to the links list
-    activeView.value === 'article' &&
+    // -> Under every page, not only an idea: the discussion is read as the end of the article. The
+    //    side view is the same discussion, so the two are never open at once.
+    state.sidePanel !== 'talk' &&
+    !isFeedbackBoard.value &&
     siteStore.comments.isBuiltIn &&
     pageStore.allowComments &&
     !pageStore.isLocked &&
@@ -1424,8 +1437,31 @@ const showInlineTalk = computed(
     userStore.pagePermissions.includes('read:comments')
 )
 
+/** The emoji under the article: anything that is being read as a page, and not edited or locked. */
+const showReactions = computed(
+  () =>
+    !pageStore.notFound &&
+    !pageStore.isLocked &&
+    !editorStore.isActive &&
+    !isFeedbackBoard.value &&
+    Boolean(pageStore.id)
+)
+
 /** Annotating, which is only ever done over the article. */
-const isAnnotating = computed(() => state.annotating && activeView.value === 'article')
+const isAnnotating = computed(() => state.annotating)
+
+/**
+ * Whether selecting a passage of the article offers to comment on it (`PageSelectionComment.vue`):
+ * what New Annotation needs -- the discussion, an account, `write:comments` here -- and not while the
+ * annotator is open, which owns the selection then.
+ */
+const canCommentOnSelection = computed(
+  () =>
+    showTalkTab.value &&
+    !isAnnotating.value &&
+    userStore.authenticated &&
+    userStore.pagePermissions.includes('write:comments')
+)
 
 /*
   The other providers, at the bottom of the article. No permission check: what a third-party widget
@@ -1437,7 +1473,6 @@ const showCommentsEmbed = computed(
   () =>
     Boolean(siteStore.comments.provider) &&
     !siteStore.comments.isBuiltIn &&
-    activeView.value === 'article' &&
     pageStore.allowComments &&
     !pageStore.notFound &&
     !editorStore.isActive
@@ -1479,10 +1514,11 @@ const breadcrumbs = computed(() => [
     ariaLabel: 'Home',
     tooltip: 'Home'
   },
-  ...pageStore.breadcrumbs.map((brd) => ({
+  // -> The last crumb is this page, named by its title as Docmost's bar names it rather than by its path
+  ...pageStore.breadcrumbs.map((brd, i, all) => ({
     key: brd.id,
     icon: brd.icon,
-    label: brd.title,
+    label: i === all.length - 1 && pageStore.title ? pageStore.title : brd.title,
     ariaLabel: brd.title,
     to: brd.path
   }))
@@ -1551,7 +1587,8 @@ watch(
 watch(
   () => pageStore.id,
   () => {
-    state.view = viewFromHash()
+    // -> A link to the next page's discussion opens it; otherwise the sidebar stays as it was
+    state.sidePanel = panelFromHash() ?? state.sidePanel
     // -> Whatever was being annotated was in the page that has just been left
     state.annotating = false
     clearHighlights()
@@ -1567,7 +1604,6 @@ watch(
 watch(
   () => route.path,
   () => {
-    state.showAnnotations = false
     state.revealAnnotationId = null
   }
 )
@@ -1620,11 +1656,11 @@ onBeforeRouteUpdate(guardUnsavedEdits)
   page came with unread entries of that kind.
 */
 watch(
-  () => [pageStore.id, pageStore.unreadNotifications, activeView.value],
+  () => [pageStore.id, pageStore.unreadNotifications, state.sidePanel],
   () => {
     // -> An idea's discussion is on screen with it, so opening the idea is reading the discussion too
     notificationsStore.markSeen({
-      inDiscussion: activeView.value === 'talk' || showInlineTalk.value
+      inDiscussion: (state.sidePanel === 'talk' && showTalkTab.value) || showInlineTalk.value
     })
   },
   { immediate: true }
@@ -1666,67 +1702,29 @@ onBeforeUnmount(() => {
 })
 
 function onHashChange() {
-  // -> A fragment can ask for the discussion as well as for a heading, and one that asks for a
-  //    heading while the discussion is open has to put the article back or there is nothing to
-  //    scroll to: `v-show` leaves the hidden column with no layout, so the anchor is unreachable
-  switchView(viewFromHash())
+  // -> A fragment naming the discussion, a comment in it or the links opens the sidebar on it
+  state.sidePanel = panelFromHash() ?? state.sidePanel
   /*
     Not awaited, and deliberately: this polls for its target rather than expecting it to be there
-    (see `helpers/anchors.js`), so it is already written for a heading that arrives a few frames
-    late -- which is exactly what a view that is mid-transition is.
+    (see `helpers/anchors.js`), so it is already written for a comment in a sidebar that is still
+    loading its discussion.
   */
   scrollToAnchorWhenReady(window.location.hash)
 }
 
 /**
- * Move to another of the page's views, as a cross-fade.
- *
- * The same `withViewTransition` a page swap goes through, for the same reason: what changes here is
- * an article for a discussion or a list, and cutting between two screenfuls of text reads as a flash
- * where a fade reads as a turn. Cheap, too -- both views are already in hand, so the callback is one
- * assignment and none of the caveats about keeping it short are in play.
- *
- * The guard is what keeps a fade off a tab that is already open: the strip's arrow keys select as
- * they move, so holding one down would otherwise start a transition per keypress with nothing
- * changing in any of them.
+ * The sidebar the current URL asks for: `talk` for `#talk` and for `#comment-<id>`, the link to one
+ * comment that its Copy Link button hands out (`PageComment.vue`), which is then scrolled to like any
+ * other anchor -- only with a uuid after it, since a heading called "Comment Guidelines" is
+ * `#comment-guidelines`; `links` for `#links`; nothing otherwise. Read from `window.location` rather
+ * than from the route, so that it answers the same before the router has resolved anything.
  */
-async function switchView(view) {
-  if (view === state.view) {
-    return
-  }
-  // -> Annotating is done over the article, so going anywhere else is the end of it -- asked first,
-  //    since it throws away the passages that were picked
-  if (state.annotating && view !== 'article') {
-    if (!(await confirmStopAnnotating())) {
-      return
-    }
-    state.annotating = false
-  }
-  return withViewTransition(() => {
-    state.view = view
-  })
-}
-
-/**
- * The view the current URL asks for.
- *
- * `#talk` opens the discussion instead of the article -- what a link to the talk page of an article
- * has to be able to say -- and so does `#comment-<id>`, the link to one comment in it that its Copy
- * Link button hands out (`PageComment.vue`), which is then scrolled to like any other anchor. Only
- * with a uuid after it, since a heading called "Comment Guidelines" is `#comment-guidelines`. `#links`
- * opens the list of what points here. Read from `window.location` rather than from the route, so that
- * it answers the same before the router has resolved anything and when the fragment is changed from
- * outside the app.
- *
- * A page with no such view to show simply stays on the article: `activeView` is what is drawn, so a
- * fragment naming a view this reader does not have is ignored rather than blanking the column.
- */
-function viewFromHash() {
-  const view = window.location.hash.slice(1)
-  if (/^comment-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(view)) {
+function panelFromHash() {
+  const hash = window.location.hash.slice(1)
+  if (hash === 'talk' || /^comment-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(hash)) {
     return 'talk'
   }
-  return view === 'talk' || view === 'links' ? view : 'article'
+  return hash === 'links' ? 'links' : null
 }
 
 watch(
@@ -2091,12 +2089,12 @@ function onContentClick(ev) {
   router.push(intent.target)
 }
 
-function openTocPanel() {
-  state.tocPanelOpen = true
-}
-
 function closeTocPanel() {
   state.tocPanelOpen = false
+}
+
+function toggleTocPanel() {
+  state.tocPanelOpen = !state.tocPanelOpen
 }
 
 /* -> Out of the way first where the column is a panel over the view: the box is under it */
@@ -2106,9 +2104,8 @@ function startNewComment() {
 }
 
 /** Over to the article, with the annotator open on it. */
-async function startAnnotating() {
+function startAnnotating() {
   closeTocPanel()
-  await switchView('article')
   state.annotating = true
 }
 
@@ -2121,10 +2118,10 @@ async function confirmStopAnnotating() {
   return annotator.value ? annotator.value.confirmDiscard() : true
 }
 
-/** Posted: over to the discussion, down to the comment that was just added to it. */
-async function onAnnotationsPosted(commentId) {
+/** Posted: the discussion in the sidebar, down to the comment that was just added to it. */
+function onAnnotationsPosted(commentId) {
   state.annotating = false
-  await switchView('talk')
+  state.sidePanel = 'talk'
   scrollToAnchorWhenReady(`#comment-${commentId}`)
 }
 
@@ -2146,18 +2143,31 @@ async function locateAnnotation(annotation) {
   }
   state.showAnnotations = true
   state.revealAnnotationId = annotation.id
-  await switchView('article')
 }
 
-/** View All Annotations, over the article -- or Hide All Annotations, staying on the discussion. */
-function toggleAllAnnotations() {
-  if (state.showAnnotations) {
-    state.showAnnotations = false
-    return
+/** The sidebar as drawn: what was asked for, where this page has it (see the two `show*Tab`s). */
+const sidePanel = computed(() => {
+  if (state.sidePanel === 'talk' && showTalkTab.value) {
+    return 'talk'
   }
-  closeTocPanel()
+  return state.sidePanel === 'links' && showLinksTab.value ? 'links' : null
+})
+
+const sidePanelTitle = computed(() =>
+  sidePanel.value === 'links' ? t('common.page.tabLinks') : t('common.comments.commentsTitle')
+)
+
+/** The page bar's comments and links buttons: open that in the sidebar, or put it away. */
+function toggleSidePanel(panel) {
+  state.sidePanel = sidePanel.value === panel ? null : panel
+}
+
+/** Posted from a selection: the margin loaded again, with the new note in focus beside its passage. */
+async function onSelectionCommentPosted(annotationId) {
   state.showAnnotations = true
-  switchView('article')
+  await nextTick()
+  await annotationsLayer.value?.reload()
+  state.revealAnnotationId = annotationId
 }
 
 /**
@@ -2172,9 +2182,9 @@ async function onIdeaChanged({ comment }) {
   }
 }
 
-/** From an annotation's note over the article to the comment it was posted in. */
-async function viewComment(commentId) {
-  await switchView('talk')
+/** A margin card's View Comment: its thread in the sidebar, beside the passage still on screen. */
+function viewComment(commentId) {
+  state.sidePanel = 'talk'
   scrollToAnchorWhenReady(`#comment-${commentId}`)
 }
 
@@ -2338,6 +2348,166 @@ function goBack() {
   BOTH ways: as a discrete property it flips at the end of the transition when going to hidden, and at
   the start when coming back, which is exactly the timing a fade wants.
 */
+.page-edit-tags {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid #e9ecef;
+  background-color: #fff;
+  color: #868e96;
+
+  @at-root .body--dark & {
+    border-top-color: #3a3a37;
+    background-color: #262624;
+    color: rgb(255 255 255 / 0.5);
+  }
+
+  .w-icon {
+    margin-top: 5px;
+  }
+
+  // -> The chips and the field on one line, wrapping when there are many
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+
+    > div:not(.w-select) {
+      display: contents;
+    }
+
+    .w-select {
+      flex: 0 1 260px;
+      min-width: 200px;
+      margin-top: 0 !important;
+    }
+
+    // -> A bare field that reads as "add another", not a boxed form control
+    .w-field-well {
+      min-height: 28px;
+      padding: 0 8px;
+      border: 1px dashed transparent;
+      border-radius: 14px;
+      background: transparent !important;
+      box-shadow: none !important;
+      transition: border-color 0.15s var(--ease-standard);
+
+      &::before,
+      &::after {
+        display: none !important;
+      }
+
+      &:hover,
+      &:focus-within {
+        border-color: #adb5bd;
+
+        @at-root .body--dark & {
+          border-color: #6b6b66;
+        }
+      }
+    }
+
+    .w-field-input {
+      font-size: 13px;
+    }
+
+    // -> Each tag: a quiet grey tile with the name in a readable size; the cross is a small round
+    //    button that darkens under the pointer
+    .page-tag-chip.w-chip {
+      gap: 4px;
+      min-height: 26px;
+      padding: 0 4px 0 10px;
+      border: 0;
+      border-radius: 6px;
+      background-color: #f1f3f5;
+      color: #343a40;
+      transition: background-color 0.15s var(--ease-standard);
+
+      &:hover {
+        background-color: #e9ecef;
+      }
+
+      align-items: center;
+
+      > .truncate {
+        display: inline-flex;
+        align-items: center;
+        align-self: center;
+        line-height: 1;
+      }
+
+      .w-icon {
+        margin-block: 0;
+      }
+
+      button .w-icon {
+        display: block;
+      }
+
+      .text-caption {
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1;
+      }
+
+      > .w-icon {
+        display: none;
+      }
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        color: #868e96;
+        opacity: 1;
+        transition:
+          background-color 0.15s var(--ease-standard),
+          color 0.15s var(--ease-standard);
+
+        &:hover {
+          background-color: #ced4da;
+          color: #212529;
+        }
+      }
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.1);
+        color: rgb(255 255 255 / 0.88);
+
+        &:hover {
+          background-color: rgb(255 255 255 / 0.16);
+        }
+
+        button {
+          color: rgb(255 255 255 / 0.55);
+
+          &:hover {
+            background-color: rgb(255 255 255 / 0.2);
+            color: #fff;
+          }
+        }
+      }
+    }
+  }
+}
+
+.page-end-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: #868e96;
+
+  @at-root .body--dark & {
+    color: rgb(255 255 255 / 0.5);
+  }
+}
+
 .tags-edit-btn {
   transition:
     opacity 0.2s var(--ease-standard),

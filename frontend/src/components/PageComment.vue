@@ -13,16 +13,29 @@
     <div class="page-comment-main">
       <template v-if="comment.isDeleted">
         <div class="page-comment-avatar">
-          <w-avatar size="36px" color="grey-3" text-color="grey-6">
+          <w-avatar size="26px" color="grey-3" text-color="grey-6">
             <w-icon name="la:comment-slash" />
           </w-avatar>
         </div>
-        <div class="page-comment-deleted">{{ t('common.comments.deleted') }}</div>
+        <div class="page-comment-deleted flex-1">{{ t('common.comments.deleted') }}</div>
+        <w-btn
+          v-if="canDeleteThread"
+          class="page-comment-tool"
+          flat
+          round
+          dense
+          size="13px"
+          icon="tabler:trash-x"
+          :aria-label="t(`common.comments.deleteThread`)"
+          :disable="busy"
+          @click="$emit(`delete-thread`, comment)">
+          <w-tooltip>{{ t('common.comments.deleteThread') }}</w-tooltip>
+        </w-btn>
       </template>
       <template v-else>
         <div class="page-comment-avatar">
           <w-avatar
-            :size="comment.parentId ? `28px` : `36px`"
+            :size="comment.parentId ? `20px` : `26px`"
             :color="avatarColor"
             text-color="white">
             <img v-if="comment.authorHasAvatar" :src="`/_user/${comment.authorId}/avatar`" alt="" />
@@ -64,6 +77,153 @@
                    a reader needs to know is that what they are reading is not what was first posted -->
               <span v-if="wasEdited"> &middot; {{ t('common.comments.edited') }}</span>
             </span>
+            <!-- -> What the thread is about, on the comment that starts it, after the time -->
+            <page-comment-labels v-if="!comment.parentId" part="chips" :comment="comment" />
+            <!--
+              Confluence's two controls, and all a message shows of what can be done with it: settling
+              the thread, on the message that starts one about passages of the article, and the rest
+              behind one menu.
+            -->
+            <span class="page-comment-tools">
+              <w-btn
+                v-if="resolvable"
+                class="page-comment-tool page-comment-resolve"
+                :class="{ 'is-resolved': resolved }"
+                flat
+                round
+                dense
+                size="13px"
+                :icon="resolved ? `tabler:circle-check-filled` : `tabler:circle-check`"
+                :aria-label="
+                  resolved
+                    ? t(`common.comments.annotationReopen`)
+                    : t(`common.comments.annotationResolve`)
+                "
+                :aria-pressed="resolved"
+                :disable="busy"
+                @click="$emit(`resolve-thread`)">
+                <w-tooltip>{{
+                  resolved
+                    ? t('common.comments.annotationReopen')
+                    : t('common.comments.annotationResolve')
+                }}</w-tooltip>
+              </w-btn>
+              <!-- -> Turns into a tick for a moment once the link is on the clipboard -->
+              <w-btn
+                v-if="!comment.isDeleted"
+                class="page-comment-tool"
+                :class="{ 'is-copied': linkCopied }"
+                flat
+                round
+                dense
+                size="13px"
+                :icon="linkCopied ? `tabler:check` : `tabler:link`"
+                :aria-label="
+                  linkCopied ? t(`common.comments.linkCopied`) : t(`common.comments.copyLink`)
+                "
+                @click="copyLink">
+                <w-tooltip>{{
+                  linkCopied ? t('common.comments.linkCopied') : t('common.comments.copyLink')
+                }}</w-tooltip>
+              </w-btn>
+              <w-btn
+                v-if="hasActions"
+                class="page-comment-tool"
+                flat
+                round
+                dense
+                size="13px"
+                icon="tabler:dots"
+                :aria-label="t(`common.page.moreActions`)">
+                <w-menu
+                  class="page-bar-menu page-comment-menu"
+                  anchor="bottom right"
+                  self="top right"
+                  auto-close>
+                  <w-list padding style="min-width: 220px">
+                    <w-item
+                      v-if="canReply && !comment.isDeleted"
+                      clickable
+                      @click="$emit(`reply`, comment)">
+                      <w-item-section avatar
+                        ><w-icon name="tabler:arrow-back-up" size="sm"
+                      /></w-item-section>
+                      <w-item-section>{{ t('common.comments.reply') }}</w-item-section>
+                    </w-item>
+                    <w-item
+                      v-if="canEdit && !comment.isDeleted"
+                      clickable
+                      @click="$emit(`edit`, comment)">
+                      <w-item-section avatar
+                        ><w-icon name="tabler:pencil" size="sm"
+                      /></w-item-section>
+                      <w-item-section>{{ t('common.actions.edit') }}</w-item-section>
+                    </w-item>
+                    <w-item clickable @click="copyLink">
+                      <w-item-section avatar
+                        ><w-icon name="tabler:link" size="sm"
+                      /></w-item-section>
+                      <w-item-section>{{ t('common.comments.copyLinkRow') }}</w-item-section>
+                    </w-item>
+                    <w-item
+                      v-if="comment.content && !comment.isDeleted"
+                      clickable
+                      @click="copyText">
+                      <w-item-section avatar
+                        ><w-icon name="tabler:copy" size="sm"
+                      /></w-item-section>
+                      <w-item-section>{{ t('common.comments.copyText') }}</w-item-section>
+                    </w-item>
+                    <w-separator v-if="hasEditRows" class="my-1" />
+                    <!-- -> A passage's own note and the passage itself, one pair of rows per passage -->
+                    <template v-for="annotation of comment.annotations ?? []" :key="annotation.id">
+                      <w-item
+                        v-if="canEditNotes"
+                        clickable
+                        @click="$emit(`edit-annotation`, annotation)">
+                        <w-item-section avatar
+                          ><w-icon name="tabler:note" size="sm"
+                        /></w-item-section>
+                        <w-item-section>{{
+                          t('common.comments.annotationEditNote')
+                        }}</w-item-section>
+                      </w-item>
+                      <w-item
+                        v-if="canResolve"
+                        class="text-negative"
+                        clickable
+                        @click="$emit(`delete-annotation`, annotation)">
+                        <w-item-section avatar
+                          ><w-icon name="tabler:highlight-off" size="sm"
+                        /></w-item-section>
+                        <w-item-section>{{ t('common.comments.annotationRemove') }}</w-item-section>
+                      </w-item>
+                    </template>
+                    <w-separator v-if="canDelete || canDeleteThread" class="my-1" />
+                    <w-item
+                      v-if="canDelete && !comment.isDeleted"
+                      class="text-negative"
+                      clickable
+                      @click="$emit(`delete`, comment)">
+                      <w-item-section avatar
+                        ><w-icon name="tabler:trash" size="sm"
+                      /></w-item-section>
+                      <w-item-section>{{ t('common.actions.delete') }}</w-item-section>
+                    </w-item>
+                    <w-item
+                      v-if="canDeleteThread && !comment.parentId"
+                      class="text-negative"
+                      clickable
+                      @click="$emit(`delete-thread`, comment)">
+                      <w-item-section avatar
+                        ><w-icon name="tabler:trash-x" size="sm"
+                      /></w-item-section>
+                      <w-item-section>{{ t('common.comments.deleteThread') }}</w-item-section>
+                    </w-item>
+                  </w-list>
+                </w-menu>
+              </w-btn>
+            </span>
           </div>
           <!--
             The status change this comment was posted with, on a feedback board's idea: the comment
@@ -97,6 +257,7 @@
           HTML, so there is no older sanitizer's work being trusted here.
         -->
             <div class="page-comment-body" v-html="rendered" />
+            <comment-link-previews :content="comment.content" :self-id="comment.id" />
             <!--
           The passages of the article this comment is about, each with its note. A resolved one stays,
           dimmed and struck through: it is part of what was said, and the thread may still be talking
@@ -109,7 +270,22 @@
                 class="page-comment-annotation"
                 :class="{ 'is-resolved': Boolean(annotation.resolvedAt) }">
                 <div class="min-w-0 flex-1">
-                  <div class="page-annotation-quote">{{ annotation.anchor.exact }}</div>
+                  <!-- -> Over to the passage, as the arrow at the end of the row is -->
+                  <div
+                    class="page-annotation-quote is-link"
+                    :class="{ 'is-lost': isLost(annotation) }"
+                    role="link"
+                    tabindex="0"
+                    @click="$emit(`locate-annotation`, annotation)"
+                    @keydown.enter="$emit(`locate-annotation`, annotation)">
+                    {{ annotation.anchor.exact }}
+                  </div>
+                  <!-- -> The page was edited and this text is gone: the thread lives here alone now -->
+                  <div v-if="isLost(annotation)" class="page-annotation-lost">
+                    <w-icon name="tabler:alert-triangle" size="13px" />
+                    {{ t('common.comments.annotationLostBadge') }}
+                    <w-tooltip>{{ t('common.comments.annotationLost') }}</w-tooltip>
+                  </div>
                   <div v-if="editingAnnotationId === annotation.id">
                     <w-input
                       type="textarea"
@@ -123,7 +299,7 @@
                       <w-btn
                         flat
                         no-caps
-                        size="sm"
+                        size="12px"
                         padding="none sm"
                         color="grey"
                         :label="t(`common.actions.cancel`)"
@@ -132,7 +308,7 @@
                       <w-btn
                         unelevated
                         no-caps
-                        size="sm"
+                        size="12px"
                         padding="none sm"
                         color="primary"
                         :label="t(`common.actions.save`)"
@@ -160,11 +336,12 @@
                       </span>
                       <w-btn
                         v-if="canResolve"
-                        size="sm"
+                        class="page-comment-annotation-resolve"
+                        size="12px"
                         padding="none xs"
                         flat
                         no-caps
-                        :color="annotation.resolvedAt ? `grey` : `positive`"
+                        :color="annotation.resolvedAt ? `grey` : `grey-8`"
                         :icon="annotation.resolvedAt ? `la:undo` : `la:check`"
                         :label="
                           annotation.resolvedAt
@@ -175,7 +352,7 @@
                         @click="toggleResolved(annotation)" />
                       <w-btn
                         v-if="canEditNotes"
-                        size="sm"
+                        size="12px"
                         padding="none xs"
                         flat
                         no-caps
@@ -186,7 +363,7 @@
                         @click="$emit(`edit-annotation`, annotation)" />
                       <w-btn
                         v-if="canResolve"
-                        size="sm"
+                        size="12px"
                         padding="none xs"
                         flat
                         no-caps
@@ -205,10 +382,11 @@
             -->
                 <w-btn
                   class="page-comment-annotation-goto"
+                  :class="{ 'is-lost': isLost(annotation) }"
                   flat
                   round
                   dense
-                  size="sm"
+                  size="12px"
                   :color="isLost(annotation) ? `grey` : `primary`"
                   :icon="isLost(annotation) ? `la:unlink` : `la:arrow-right`"
                   :aria-label="
@@ -228,107 +406,21 @@
               </li>
             </ol>
           </template>
+          <page-comment-reactions v-if="!editing" :comment="comment">
+            <page-comment-labels
+              v-if="!comment.parentId"
+              part="button"
+              :comment="comment"
+              :can-edit="canResolve" />
+          </page-comment-reactions>
         </div>
-      </template>
-    </div>
-    <!--
-      What can be done with the comment, in a bar of its own along the bottom of the card rather than
-      under the text: the text is what is being read, and the controls are furniture around it. Not
-      drawn at all where there is nothing to offer, nor while the comment is being edited -- the box
-      in its place carries its own buttons then.
-    -->
-    <div class="page-comment-footer" v-if="hasActions">
-      <!--
-        Collapse / Expand, alone at the left end, with its icon over the line the replies hang off --
-        it is that line, and what is on it, that the button folds away. See `.page-comment-toggle`.
-      -->
-      <w-btn
-        v-if="replyCount > 0"
-        class="page-comment-toggle"
-        size="sm"
-        padding="none xs"
-        flat
-        no-caps
-        color="grey"
-        :icon="repliesCollapsed ? `la:angle-down` : `la:angle-up`"
-        :label="
-          repliesCollapsed
-            ? t(`common.comments.expandReplies`, replyCount)
-            : t(`common.comments.collapseReplies`)
-        "
-        :aria-expanded="repliesCollapsed ? `false` : `true`"
-        @click="$emit(`toggle-replies`, comment)" />
-      <w-btn
-        v-if="comment.isDeleted"
-        size="sm"
-        padding="none xs"
-        flat
-        no-caps
-        color="grey"
-        icon="la:trash"
-        :label="t(`common.comments.deleteThread`)"
-        :disable="busy"
-        @click="$emit(`delete-thread`, comment)" />
-      <!--
-        Reply at the far right, set apart from the ones before it -- answering is what the bar is
-        mostly for, and Edit and Delete are a reader's own business or a moderator's. Those, and the
-        link that leads them, are icons alone, with the word in a tooltip and for a screen reader.
-      -->
-      <template v-else>
-        <!-- -> Offered to every reader: whoever can see the comment can point somebody else at it -->
-        <w-btn
-          size="sm"
-          flat
-          round
-          dense
-          color="grey"
-          icon="la:link"
-          :aria-label="t(`common.comments.copyLink`)"
-          @click="copyLink">
-          <w-tooltip>{{ t('common.comments.copyLink') }}</w-tooltip>
-        </w-btn>
-        <w-btn
-          v-if="canEdit"
-          size="sm"
-          flat
-          round
-          dense
-          color="grey"
-          icon="la:pen"
-          :aria-label="t(`common.actions.edit`)"
-          @click="$emit(`edit`, comment)">
-          <w-tooltip>{{ t('common.actions.edit') }}</w-tooltip>
-        </w-btn>
-        <w-btn
-          v-if="canDelete"
-          size="sm"
-          flat
-          round
-          dense
-          color="grey"
-          icon="la:trash"
-          :aria-label="t(`common.actions.delete`)"
-          @click="$emit(`delete`, comment)">
-          <w-tooltip>{{ t('common.actions.delete') }}</w-tooltip>
-        </w-btn>
-        <w-separator v-if="canReply" vertical class="page-comment-footer-sep" />
-        <w-btn
-          v-if="canReply"
-          size="sm"
-          padding="none xs"
-          flat
-          no-caps
-          color="primary"
-          icon="la:reply"
-          :label="t(`common.comments.reply`)"
-          @click="$emit(`reply`, comment)" />
       </template>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { notify } from '@/composables/notify'
@@ -340,8 +432,11 @@ import { renderComment } from '@/renderers/comment'
 
 import { useUserStore } from '@/stores/user'
 
+import CommentLinkPreviews from '@/components/CommentLinkPreviews.vue'
 import FeedbackStatusBadge from '@/components/FeedbackStatusBadge.vue'
 import PageCommentEditor from '@/components/PageCommentEditor.vue'
+import PageCommentLabels from '@/components/PageCommentLabels.vue'
+import PageCommentReactions from '@/components/PageCommentReactions.vue'
 
 /**
  * One comment, in the list or being edited in place.
@@ -404,20 +499,20 @@ const props = defineProps({
     type: String,
     default: null
   },
+  /** Whether this message starts a thread about passages that this reader may settle. */
+  resolvable: {
+    type: Boolean,
+    default: false
+  },
+  /** Whether that thread is settled: every passage of it resolved. */
+  resolved: {
+    type: Boolean,
+    default: false
+  },
   /** The annotation a request is out for, if it is one of these. */
   annotationBusy: {
     type: String,
     default: ''
-  },
-  /** How many replies hang off this comment. Only ever non-zero on the comment that opens a thread. */
-  replyCount: {
-    type: Number,
-    default: 0
-  },
-  /** Whether those replies are folded away. Owned by the list, which is what draws them. */
-  repliesCollapsed: {
-    type: Boolean,
-    default: false
   },
   /**
    * Whether this comment is the one being edited.
@@ -438,7 +533,7 @@ const emit = defineEmits([
   'save',
   'delete',
   'delete-thread',
-  'toggle-replies',
+  'resolve-thread',
   'locate-annotation',
   'resolve-annotation',
   'edit-annotation',
@@ -463,22 +558,21 @@ const noteDraft = ref('')
 
 // COMPUTED
 
-const rendered = computed(() => renderComment(props.comment.content, props.mentions))
+const rendered = computed(() =>
+  renderComment(props.comment.content, props.mentions, {
+    cardLinks: true,
+    selfId: props.comment.id,
+    linkLabel: t('common.comments.linkedComment')
+  })
+)
 
 /** The moment it was posted, in full, for the tooltip on the relative date. */
 const fullDate = computed(() => userStore.formatDateTime(t, props.comment.createdAt))
 
 const hasAnnotations = computed(() => (props.comment.annotations?.length ?? 0) > 0)
 
-/** Whether the footer has anything in it. See the template. */
-const hasActions = computed(() => {
-  if (props.comment.isDeleted) {
-    // -> A placeholder always has replies, but the count is what the toggle itself goes by
-    return props.canDeleteThread || props.replyCount > 0
-  }
-  // -> Copy Link is always there, so only an edit in progress empties it
-  return !props.editing
-})
+/** Whether the menu has anything in it. Copy Link is always there, so only an edit empties it. */
+const hasActions = computed(() => !props.editing)
 
 /**
  * Whether this comment has been changed since it was posted.
@@ -516,15 +610,42 @@ const avatarColor = computed(() =>
  * `pages/Index.vue`). The query is left off -- it says something about this reader's visit, not about
  * the comment.
  */
+/** Whether the link was just copied, which the button says for `COPIED_MS` instead of a toast. */
+const linkCopied = ref(false)
+const COPIED_MS = 1500
+let copiedTimer = 0
+
 async function copyLink() {
   const { origin, pathname } = window.location
   try {
     await copyToClipboard(`${origin}${pathname}#comment-${props.comment.id}`)
-    notify({ type: 'positive', message: t('common.comments.linkCopied') })
+    linkCopied.value = true
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => {
+      linkCopied.value = false
+    }, COPIED_MS)
   } catch (err) {
     notify({ type: 'negative', message: err.message })
   }
 }
+
+async function copyText() {
+  try {
+    await copyToClipboard(props.comment.content)
+    notify({ type: 'positive', message: t('common.comments.textCopied') })
+  } catch (err) {
+    notify({ type: 'negative', message: err.message })
+  }
+}
+
+/** Whether the menu has anything between the copy rows and the delete ones to set them apart from. */
+const hasEditRows = computed(
+  () =>
+    (props.canReply || props.canEdit || props.canEditNotes || props.canResolve) &&
+    !props.comment.isDeleted
+)
+
+onBeforeUnmount(() => clearTimeout(copiedTimer))
 
 /** Whether an annotation's passage was looked for in the article and not found. */
 function isLost(annotation) {
@@ -559,97 +680,54 @@ watch(
 
 <style lang="scss">
 /*
-  A card: a surface, ink and edge of its own, so that a comment reads the same on the Talk view's grey
-  and anywhere else it is drawn -- a moderation screen, a notification. See the note in `PageTalk.vue`.
-
-  A reply is the same card stepped in, hung off a line that comes down from under the parent's avatar
-  and branches into each reply at its own avatar -- see `.is-reply` below.
+  One message of a thread, flat inside the thread's card (`.page-talk-thread` in `PageTalk.vue`), as
+  Docmost draws a discussion: the comment that starts it, then its replies under a hairline each, a
+  size smaller -- no card of their own and no stepping in, which a 380px sidebar has no room for.
 */
 .page-comment {
-  /* -> The geometry the thread line is drawn from, so the phone layout changes the numbers only */
-  --comment-pad-x: 16px;
-  --comment-gap: 8px;
-  --reply-indent: 48px;
-  --thread-line: #{$grey-4};
-
-  /* -> Where a scroll to the comment stops (`#comment-<id>`, View Comment on an annotation): a little
-        way short of the card, so it lands with room above it rather than flush against the top */
+  position: relative;
+  /* -> Where a scroll to the comment stops (`#comment-<id>`), a little short of it */
   scroll-margin-top: 24px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 8px;
-  background-color: #fff;
-  /*
-    Lifted off the Talk view's grey, just: a tight layer for the edge and a soft one for the drop, both
-    faint. Not `--shadow-card`, which is the elevation of a panel -- a page of discussion is a stack
-    of these, and that much shadow on every one of them reads as a pile rather than a column.
-  */
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 2px 8px rgba(0, 0, 0, 0.04);
-  color: #26292e;
+  color: #212529;
 
   @at-root .body--dark & {
-    /* -> Opaque, the same shade a translucent white would make over the Talk view's `$dark-3`: each
-          reply draws its branch and the trunk past it over the same stretch, and a translucent line
-          doubled up wherever the two overlap */
-    --thread-line: #{color-mix(in srgb, #fff 14%, $dark-3)};
-    border-color: rgba(255, 255, 255, 0.06);
-    background-color: $dark-2;
-    /* -> Deeper, since a faint black on a dark ground is nothing at all */
-    box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.3),
-      0 2px 8px rgba(0, 0, 0, 0.2);
     color: rgba(255, 255, 255, 0.87);
   }
 
-  & + & {
-    margin-top: var(--comment-gap);
-  }
-
-  @media (max-width: $breakpoint-xs-max) {
-    --comment-pad-x: 12px;
-    --reply-indent: 40px;
-  }
-
   /*
-    The thread line, drawn by the replies rather than by the parent, since each knows whether it is
-    the last one: every reply draws the branch into itself, from the bottom of the card above down to
-    its own avatar and round the corner to its edge, and every reply but the last also carries the
-    trunk on past itself to the next one.
-
-    Placed in the reply's own border-box terms: the trunk runs down the middle of the parent's 36px
-    avatar (`--trunk-x` from the parent's edge, which is the reply's edge less the indent), and the
-    branch meets the reply at the middle of its 28px one. The extra pixel either side of each offset is
-    the card's border, which an absolutely placed child measures from the inside of.
+    A reply, told apart from the message that starts the thread as Confluence tells it: stepped in
+    under that message's text, hung off a line coming down from its avatar.
   */
   &.is-reply {
-    --trunk-x: calc(1px + var(--comment-pad-x) + 18px);
-    --trunk-left: calc(var(--trunk-x) - var(--reply-indent) - 2px);
-    position: relative;
-    margin-left: var(--reply-indent);
-
     &::before {
       content: '';
       position: absolute;
-      top: calc(-1px - var(--comment-gap));
-      left: var(--trunk-left);
-      width: calc(var(--reply-indent) - var(--trunk-x) + 1px);
-      /* -> Centred on the middle of the avatar, 29px down: border, padding, `.page-comment-avatar`'s
-            2px, half of 28px -- plus one for the line's own half-width below it */
-      height: calc(var(--comment-gap) + 30px);
-      border-bottom: 2px solid var(--thread-line);
-      border-left: 2px solid var(--thread-line);
-      border-bottom-left-radius: 10px;
-    }
-  }
+      top: 0;
+      bottom: 0;
+      left: 24px;
+      width: 2px;
+      border-radius: 1px;
+      background-color: #e9ecef;
 
-  &.is-reply:has(+ .is-reply)::after {
-    content: '';
-    position: absolute;
-    top: calc(-1px - var(--comment-gap));
-    bottom: -1px;
-    left: var(--trunk-left);
-    border-left: 2px solid var(--thread-line);
+      @at-root .body--dark & {
+        background-color: rgba(255, 255, 255, 0.1);
+      }
+    }
+
+    // -> A hairline over each reply, from its text to the edge, leaving the thread line unbroken
+    .page-comment-main {
+      padding-block: 8px;
+      padding-inline-start: 46px;
+      background: linear-gradient(#e9ecef, #e9ecef) 46px 0 / calc(100% - 58px) 1px no-repeat;
+
+      @at-root .body--dark & {
+        background-image: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08));
+      }
+    }
+
+    .page-comment-body {
+      font-size: 13px;
+    }
   }
 }
 
@@ -660,54 +738,28 @@ watch(
   border, so the card's contents and the thread line drawn from its edge do not move.
 */
 .page-comment.is-anchor-landed {
-  border-color: var(--q-primary);
-  box-shadow: 0 0 0 1px var(--q-primary);
+  border-radius: 8px;
+  background-color: rgb(34 139 230 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(34 139 230 / 0.55);
+  animation: page-comment-landed 2.4s ease-out;
+}
+
+// -> A flash of highlighter on arrival, settling to the blue that stays while it is the one linked to
+@keyframes page-comment-landed {
+  0%,
+  35% {
+    background-color: rgb(250 176 5 / 0.28);
+  }
+
+  100% {
+    background-color: rgb(34 139 230 / 0.1);
+  }
 }
 
 .page-comment-main {
   display: flex;
-  gap: 12px;
-  padding: 12px var(--comment-pad-x);
-}
-
-/*
-  The actions, along the bottom of the card and gathered at its right end. A shade off the card's own
-  surface and a hairline above, so it reads as the card's footer rather than as more of the comment;
-  its corners follow the card's, less the border, since the card cannot clip it -- a reply draws its
-  thread line outside itself.
-*/
-.page-comment-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  padding: 3px calc(var(--comment-pad-x) - 6px);
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-  border-radius: 0 0 7px 7px;
-  background-color: rgba(0, 0, 0, 0.025);
-
-  @at-root .body--dark & {
-    border-top-color: rgba(255, 255, 255, 0.05);
-    background-color: rgba(255, 255, 255, 0.03);
-  }
-}
-
-/*
-  Its icon centred on the thread line, which runs down the middle of the 36px avatar: `--comment-pad-x`
-  plus 18px in from the card's inner edge, where the footer's own content starts 6px short of the
-  padding. Less the button's 4px padding and half its icon, which is 1.715em wide in the button's own
-  font size (`WBtn.vue`) -- so `em` here is the button's, and the sum holds at any size. The auto end
-  margin sends everything after it to the far end, where the bar keeps its other actions.
-*/
-.page-comment-toggle {
-  margin-inline-start: calc(24px - 4px - 0.8575em);
-  margin-inline-end: auto;
-}
-
-.page-comment-footer-sep {
-  align-self: stretch;
-  margin: 4px 6px;
+  gap: 8px;
+  padding: 10px 12px;
 }
 
 .page-comment-avatar {
@@ -716,7 +768,6 @@ watch(
 }
 
 .page-comment-when {
-  margin-inline-start: auto;
   white-space: nowrap;
 }
 
@@ -750,8 +801,8 @@ watch(
   of an article.
 */
 .page-comment-body {
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 13.5px;
+  line-height: 1.5;
   word-break: break-word;
 
   > *:first-child {
@@ -780,8 +831,8 @@ watch(
     color: rgba(0, 0, 0, 0.66);
 
     @at-root .body--dark & {
-      border-left-color: rgba(255, 255, 255, 0.18);
-      color: rgba(255, 255, 255, 0.7);
+      border-left-color: rgba(255, 255, 255, 0.24);
+      color: rgba(255, 255, 255, 0.82);
     }
   }
 
@@ -866,7 +917,7 @@ watch(
   align-items: flex-start;
   gap: 8px;
   padding: 8px 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.07);
+  border-top: 1px solid #f1f3f5;
 
   @at-root .body--dark & {
     border-top-color: rgba(255, 255, 255, 0.07);
@@ -897,5 +948,93 @@ watch(
 .page-comment-annotation-goto {
   flex: none;
   margin-top: 2px;
+}
+</style>
+
+<style lang="scss">
+/*
+  A passage's own controls, under its note: Edit and Delete, there while the message is pointed at.
+  Resolving is the thread's, from the check in the byline, so the passage's own Resolve is not drawn
+  -- the line saying who resolved it stays.
+*/
+.page-comment-annotation-resolve {
+  display: none !important;
+}
+
+/*
+  ... and its Edit and Remove are in the message's menu with everything else, and the way over to the
+  passage is the quote itself -- so the row of buttons under a note is not drawn, and the arrow only
+  where the passage is lost, as the one sign of it.
+*/
+.page-comment-annotation .w-btn:not(.page-comment-annotation-goto) {
+  display: none !important;
+}
+
+.page-comment-annotation-goto {
+  display: none !important;
+}
+
+/* -> A passage gone from the page: the quote greyed and dashed, and a chip saying why */
+.page-comment .page-annotation-quote.is-lost {
+  border-left-style: dashed;
+  border-left-color: #adb5bd;
+  color: #868e96;
+  text-decoration: line-through;
+  text-decoration-color: rgb(134 142 150 / 0.5);
+}
+
+.page-annotation-lost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: -2px 0 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background-color: #fff4e6;
+  color: #d9480f;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: default;
+
+  @at-root .body--dark & {
+    background-color: rgb(253 126 20 / 0.15);
+    color: #ffa94d;
+  }
+}
+
+/* -> The quoted passage, Confluence's: a highlighter-yellow rule, and over to it on a click */
+.page-comment .page-annotation-quote {
+  margin-bottom: 6px;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid #fab005;
+  background: none;
+  color: #495057;
+
+  @at-root .body--dark & {
+    border-left-color: #fab005;
+    background: none;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  &.is-link {
+    cursor: pointer;
+
+    &:hover {
+      color: #212529;
+      background-color: rgb(250 176 5 / 0.08);
+
+      /* -> The dark ink above is for a light page; on a dark one the passage lightens instead */
+      @at-root .body--dark & {
+        color: #fff;
+        background-color: rgb(250 176 5 / 0.16);
+      }
+    }
+  }
+}
+
+/* -> A comment's passages sit under its text without rules or extra air between them */
+.page-comment .page-comment-annotation {
+  padding: 4px 0;
+  border-top: 0;
 }
 </style>

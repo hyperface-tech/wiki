@@ -7,23 +7,19 @@
         The empty state carries the instruction with it: this screen is reached from the sidebar, quite
         possibly before the reader has ever noticed the bell it is telling them about.
       -->
-      <w-banner
-        v-if="state.pages.length < 1 && state.loading < 1"
-        class="mt-6"
-        rounded
-        :class="dark.isActive ? `bg-dark-4 text-grey-4` : `bg-grey-2 text-grey-8`">
-        <div>{{ t('inbox.watchingNone') }}</div>
+      <w-banner v-if="state.pages.length < 1 && state.loading < 1" class="inbox-empty mt-6" rounded>
+        <div class="inbox-empty-title">{{ t('inbox.watchingNone') }}</div>
         <div class="text-caption mt-1 opacity-70">{{ t('inbox.watchingHint') }}</div>
       </w-banner>
-      <w-list v-else class="mt-6" bordered separator>
+      <w-list v-else class="inbox-list mt-6">
         <w-item v-for="page of state.pages" :key="page.pageId" clickable @click="openPage(page)">
           <w-item-section avatar>
             <!--
               The page's own icon, which is what it is recognised by everywhere else. It is a reference
               a USER picked, so it resolves through `/_icons` rather than the bundled set — see WIcon.
             -->
-            <w-avatar color="secondary" text-color="white" rounded>
-              <w-icon :name="page.icon || DEFAULT_PAGE_ICON" />
+            <w-avatar class="inbox-entry-icon" rounded size="36px">
+              <w-icon :name="page.icon || DEFAULT_PAGE_ICON" size="20px" />
             </w-avatar>
           </w-item-section>
           <w-item-section>
@@ -44,7 +40,7 @@
             -->
             <!-- -> `mdi`, to match the bell this is the undoing of; see the page header -->
             <w-btn
-              class="acrylic-btn"
+              class="inbox-entry-action"
               flat
               dense
               icon="mdi:bell-off-outline"
@@ -66,7 +62,6 @@ import { onMounted, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
-import { useDark } from '@/composables/dark'
 import { useMeta } from '@/composables/meta'
 import { notify } from '@/composables/notify'
 
@@ -74,10 +69,6 @@ import { DEFAULT_PAGE_ICON, usePageStore } from '@/stores/page'
 import { useSiteStore } from '@/stores/site'
 import { useUserStore } from '@/stores/user'
 import { apiErrorMessage } from '@/helpers/apiError'
-
-// COMPOSABLES
-
-const dark = useDark()
 
 // ROUTER
 

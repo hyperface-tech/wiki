@@ -15,7 +15,7 @@
       v-if="isFolderSectionOn && folderPages.length > 0"
       class="sidebar-nav-folder"
       :aria-label="t(`common.sidebar.inThisFolder`)">
-      <w-list clickable dense dark>
+      <w-list clickable dense :dark="!siteStore.sidebarIsLight">
         <w-item-label class="sidebar-nav-header sidebar-nav-folder__header text-caption" header>{{
           t('common.sidebar.inThisFolder')
         }}</w-item-label>
@@ -27,14 +27,14 @@
         </w-item>
       </w-list>
     </nav>
-    <w-list class="sidebar-nav-list" clickable dense dark>
+    <w-list class="sidebar-nav-list" clickable dense :dark="!siteStore.sidebarIsLight">
       <!-- -> Only in a menu opened from a `menu` item: back to the one it was opened from -->
       <template v-if="siteStore.nav.stack.length > 0">
         <w-item clickable @click="siteStore.closeNavigationMenu">
           <w-item-section side><w-icon name="la:arrow-left" color="white" /></w-item-section>
           <w-item-section class="text-white">{{ t('navEdit.goBack') }}</w-item-section>
         </w-item>
-        <w-separator dark />
+        <w-separator :dark="!siteStore.sidebarIsLight" />
       </template>
       <!--
         Otherwise, where the site has it on: up to the page or folder above the one owning the menu.
@@ -45,7 +45,7 @@
           <w-item-section side><w-icon name="la:arrow-up" color="white" /></w-item-section>
           <w-item-section class="text-white">{{ t('navEdit.goUp') }}</w-item-section>
         </w-item>
-        <w-separator dark />
+        <w-separator :dark="!siteStore.sidebarIsLight" />
       </template>
       <template v-for="item of siteStore.nav.items" :key="item.id">
         <w-item-label
@@ -68,7 +68,7 @@
             <w-item-section side><w-icon :name="item.icon" color="white" /></w-item-section>
             <w-item-section class="wrap-anywhere text-white">{{ item.label }}</w-item-section>
           </template>
-          <w-list clickable dense dark>
+          <w-list clickable dense :dark="!siteStore.sidebarIsLight">
             <w-item
               v-for="itemChild of item.children"
               v-bind="destination(itemChild)"
@@ -115,7 +115,7 @@
           <w-item-section class="wrap-anywhere text-white">{{ item.label }}</w-item-section>
           <w-item-section side><w-icon name="mdi:chevron-right" color="white" /></w-item-section>
         </w-item>
-        <w-separator v-else-if="item.type === `separator`" dark />
+        <w-separator v-else-if="item.type === `separator`" :dark="!siteStore.sidebarIsLight" />
       </template>
     </w-list>
   </w-scroll-area>

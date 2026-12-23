@@ -9,8 +9,10 @@
           `--page-header-icon-size`: what the title column gives up beside the icon where the header is
           held to the body's width (`.page-header.is-aligned`, same file) -- nothing for a page with no
           icon, which draws none (the editor draws a button in its place) -->
+  <!-- -> `bar`: the buttons alone, as the page bar's right end -- see `.page-bar` in `_page-chrome.scss` -->
   <div
     class="page-header flex flex-wrap"
+    :class="{ 'is-bar': bar, 'is-fields': fields, 'is-editing': editorStore.isActive }"
     :style="{
       '--page-header-tint': pageIconColorValue(pageStore.iconColor),
       '--page-header-icon-size': pageStore.icon || isEditing ? iconSize : '0px'
@@ -18,7 +20,7 @@
     :lang="commonStore.locale"
     :dir="siteStore.localeDir(commonStore.locale)">
     <!-- PAGE ICON -->
-    <div class="page-header-icon flex-none ps-4 flex items-center">
+    <div v-if="!bar" class="page-header-icon flex-none ps-4 flex items-center">
       <w-btn
         class="rounded"
         v-if="isEditing"
@@ -67,6 +69,7 @@
       they belong to.
     -->
     <div
+      v-if="!bar"
       class="page-header-text min-w-0 flex-1 flex flex-col justify-center p-2 sm:p-4"
       :lang="pageStore.locale">
       <div class="text-h4 page-header-title">
@@ -83,7 +86,7 @@
           :data-placeholder="t(`editor.props.title`)"
           @input="onEditableInput(`title`, $event)"
           @blur="onEditableBlur(`title`, $event)"
-          @keydown.enter.prevent="$event.target.blur()" />
+          @keydown.enter.prevent="focusDescription" />
         <span v-else :dir="contentDir">{{ pageStore.title }}</span>
       </div>
       <div class="text-subtitle2 page-header-subtitle">
@@ -100,7 +103,7 @@
           :data-placeholder="t(`editor.props.shortDescription`)"
           @input="onEditableInput(`description`, $event)"
           @blur="onEditableBlur(`description`, $event)"
-          @keydown.enter.prevent="$event.target.blur()" />
+          @keydown.enter.prevent="focusBody" />
         <span v-else :dir="contentDir">{{ pageStore.description }}</span>
       </div>
     </div>
@@ -111,90 +114,10 @@
       being WRITTEN it holds the only way to save or to get back out. See the stylesheet.
     -->
     <div
+      v-if="!fields"
       class="page-header-actions flex-none p-4 flex items-center justify-end"
       :class="{ 'has-editor-actions': hasEditorActions }">
       <template v-if="!editorStore.isActive">
-        <!--
-          Watching a page is a state of it, so the button IS the state: filled and orange while the
-          page is watched, an outline in grey while it is not. Same orange as Edit, because both are
-          this reader's own hold on the page rather than decoration.
-
-          `mdi` rather than the `la` this row otherwise uses, because Line Awesome has no filled bell
-          to switch TO: its bell and its bell-solid carry an identical body in Iconify, so that pair
-          drew one drawing in two colours. (Names left unquoted on purpose — the icon bundler scans
-          this file for quoted references and would keep bundling an icon nothing draws.)
-
-          Not offered on a redirection: a watch is an offer to be told when a page's content changes,
-          and nobody is reading this one — they are passing through it.
-        -->
-        <w-btn
-          class="ms-4"
-          :class="{ 'is-ringing': state.bellRinging }"
-          v-if="userStore.authenticated && !isRedirect"
-          flat
-          dense
-          :icon="pageStore.isWatching ? `mdi:bell` : `la:bell`"
-          :color="pageStore.isWatching ? `deep-orange-9` : `grey`"
-          :aria-label="pageStore.isWatching ? t(`common.page.unwatch`) : t(`common.page.watch`)"
-          :aria-pressed="pageStore.isWatching"
-          @click="toggleWatch">
-          <w-tooltip>
-            {{ pageStore.isWatching ? t('common.page.unwatch') : t('common.page.watch') }}
-          </w-tooltip>
-        </w-btn>
-        <w-btn
-          class="ms-4"
-          v-if="siteStore.theme.showPrintBtn"
-          flat
-          dense
-          icon="la:print"
-          color="grey"
-          :aria-label="t(`common.actions.print`)"
-          @click="printPage">
-          <w-tooltip>{{ t('common.actions.print') }}</w-tooltip>
-        </w-btn>
-        <!--
-          The page as a file to take away. Made by the server rather than by the browser's print
-          dialog, so the file holds the page and nothing of the wiki around it, and so that there can
-          be a Word document at all. Not on a redirection, which has no content of its own.
-        -->
-        <w-btn
-          class="ms-4"
-          v-if="siteStore.theme.showExportBtn && !isRedirect"
-          flat
-          dense
-          icon="la:file-download"
-          color="grey"
-          :loading="state.exporting"
-          :aria-label="t(`common.actions.export`)">
-          <w-tooltip>{{ t('common.actions.export') }}</w-tooltip>
-          <w-menu
-            class="translucent-menu"
-            :anchor="`bottom ${endSide}`"
-            :self="`top ${endSide}`"
-            auto-close>
-            <w-list padding style="min-width: 240px">
-              <w-item clickable @click="exportPage(`pdf`)">
-                <w-item-section class="items-center" avatar>
-                  <w-icon class="text-red-8" name="la:file-pdf" />
-                </w-item-section>
-                <w-item-section>
-                  <w-item-label>{{ t('common.page.exportPdf') }}</w-item-label>
-                  <w-item-label caption>{{ t('common.page.exportPdfHint') }}</w-item-label>
-                </w-item-section>
-              </w-item>
-              <w-item clickable @click="exportPage(`docx`)">
-                <w-item-section class="items-center" avatar>
-                  <w-icon class="text-blue-8" name="la:file-word" />
-                </w-item-section>
-                <w-item-section>
-                  <w-item-label>{{ t('common.page.exportDocx') }}</w-item-label>
-                  <w-item-label caption>{{ t('common.page.exportDocxHint') }}</w-item-label>
-                </w-item-section>
-              </w-item>
-            </w-list>
-          </w-menu>
-        </w-btn>
         <!--
           Only for whoever reviews this page: the server answers `canReview` from the approval rules
           and the reviewer's own permissions — with the page itself — so nothing here has to know how
@@ -275,10 +198,10 @@
         -->
         <collab-presence class="me-2" />
         <w-btn
-          class="ms-4 acrylic-btn"
-          icon="la:question-circle"
+          class="ms-4 page-bar-btn"
+          icon="tabler:help"
           flat
-          color="grey"
+          dense
           :href="siteStore.docsBase + `/guide/editors/${editorStore.editor}`"
           target="_blank"
           type="a">
@@ -298,10 +221,9 @@
       <template v-if="!editorStore.isActive && userStore.can(`write:pages`)">
         <span v-if="pageStore.isEditLocked" class="ms-4 inline-flex" data-tooltip-anchor>
           <w-btn
-            class="acrylic-btn"
-            flat
-            icon="la:edit"
-            color="deep-orange-9"
+            unelevated
+            icon="tabler:pencil"
+            color="primary"
             :label="t(`common.actions.edit`)"
             :aria-label="t(`common.actions.edit`)"
             no-caps
@@ -310,10 +232,10 @@
         </span>
         <w-btn
           v-else
-          class="acrylic-btn ms-4"
-          flat
-          icon="la:edit"
-          color="deep-orange-9"
+          class="ms-4"
+          unelevated
+          icon="tabler:pencil"
+          color="primary"
           :label="t(`common.actions.edit`)"
           :aria-label="t(`common.actions.edit`)"
           no-caps
@@ -333,10 +255,9 @@
       <template v-else-if="!editorStore.isActive && pageStore.canSuggestEdits && !isRedirect">
         <span v-if="pageStore.isEditLocked" class="ms-4 inline-flex" data-tooltip-anchor>
           <w-btn
-            class="acrylic-btn"
-            flat
-            icon="la:edit"
-            color="deep-orange-9"
+            unelevated
+            icon="tabler:pencil"
+            color="primary"
             :label="t(`common.actions.suggestEdits`)"
             :aria-label="t(`common.actions.suggestEdits`)"
             no-caps
@@ -345,10 +266,10 @@
         </span>
         <w-btn
           v-else
-          class="acrylic-btn ms-4"
-          flat
-          icon="la:edit"
-          color="deep-orange-9"
+          class="ms-4"
+          unelevated
+          icon="tabler:pencil"
+          color="primary"
           :label="
             pageStore.hasOpenSuggestion
               ? t(`common.actions.continueSuggestion`)
@@ -362,12 +283,86 @@
           no-caps
           @click="suggestEdits" />
       </template>
+      <!--
+        The page bar's end: the views it switches between (the page's slot), then everything else
+        about the page behind one menu, grouped the way Docmost's is -- take it away, its settings,
+        move it, print or export it, delete it -- with what the page is at the foot.
+      -->
+      <template v-if="bar && !editorStore.isActive">
+        <slot name="views" />
+        <w-btn
+          class="page-bar-btn"
+          flat
+          dense
+          icon="tabler:dots"
+          :aria-label="t(`common.page.moreActions`)">
+          <w-tooltip>{{ t('common.page.moreActions') }}</w-tooltip>
+          <w-menu
+            class="page-bar-menu"
+            :anchor="`bottom ${endSide}`"
+            :self="`top ${endSide}`"
+            auto-close>
+            <w-list padding style="min-width: 250px">
+              <page-actions-col menu="copy" />
+              <w-item v-if="userStore.authenticated && !isRedirect" clickable @click="toggleWatch">
+                <w-item-section avatar>
+                  <w-icon :name="pageStore.isWatching ? `la:bell-slash` : `la:bell`" size="sm" />
+                </w-item-section>
+                <w-item-section>
+                  {{ pageStore.isWatching ? t('common.page.unwatch') : t('common.page.watch') }}
+                </w-item-section>
+              </w-item>
+              <w-separator class="my-1" />
+              <w-item clickable @click="fullWidth = !fullWidth">
+                <w-item-section avatar><w-icon name="la:arrows-alt-h" size="sm" /></w-item-section>
+                <w-item-section>{{ t('common.page.fullWidth') }}</w-item-section>
+                <w-item-section side>
+                  <w-toggle
+                    :model-value="fullWidth"
+                    dense
+                    :aria-label="t(`common.page.fullWidth`)"
+                    @click.stop
+                    @update:model-value="fullWidth = $event" />
+                </w-item-section>
+              </w-item>
+              <page-actions-col menu="view" />
+              <w-separator class="my-1" />
+              <page-actions-col menu="move" />
+              <template v-if="siteStore.theme.showExportBtn && !isRedirect">
+                <w-item clickable @click="exportPage(`pdf`)">
+                  <w-item-section avatar><w-icon name="la:file-pdf" size="sm" /></w-item-section>
+                  <w-item-section>{{ t('common.page.exportAsPdf') }}</w-item-section>
+                </w-item>
+                <w-item clickable @click="exportPage(`docx`)">
+                  <w-item-section avatar><w-icon name="la:file-word" size="sm" /></w-item-section>
+                  <w-item-section>{{ t('common.page.exportAsWord') }}</w-item-section>
+                </w-item>
+              </template>
+              <w-item v-if="siteStore.theme.showPrintBtn" clickable @click="printPage">
+                <w-item-section avatar><w-icon name="la:print" size="sm" /></w-item-section>
+                <w-item-section>{{ t('common.actions.print') }}</w-item-section>
+              </w-item>
+              <w-separator class="my-1" />
+              <page-actions-col menu="delete" />
+              <div class="page-bar-menu-foot">
+                <div>{{ t('common.page.wordCount', { count: wordCount }) }}</div>
+                <div v-if="pageStore.authorName">
+                  {{ t('common.page.lastEditedBy') }}: <strong>{{ pageStore.authorName }}</strong>
+                </div>
+                <div v-if="pageStore.createdAt">
+                  {{ t('common.page.createdAt') }}:
+                  {{ userStore.formatDateTime(t, pageStore.createdAt) }}
+                </div>
+              </div>
+            </w-list>
+          </w-menu>
+        </w-btn>
+      </template>
       <template v-if="editorStore.isActive || editorStore.hasPendingChanges">
         <w-btn
-          class="acrylic-btn ms-2"
+          class="page-edit-btn is-ghost ms-2"
           flat
-          icon="la:times"
-          color="negative"
+          icon="tabler:x"
           :label="
             editorStore.hasPendingChanges ? t(`common.actions.discard`) : t(`common.actions.close`)
           "
@@ -377,32 +372,32 @@
           no-caps
           @click="discardChanges" />
         <w-btn
-          class="acrylic-btn ms-2"
+          class="page-edit-btn ms-2"
           v-if="isSuggesting"
-          flat
-          icon="la:paper-plane"
-          color="positive"
+          unelevated
+          icon="tabler:send"
+          color="primary"
           :label="t(`common.actions.submitEdits`)"
           :aria-label="t(`common.actions.submitEdits`)"
           :disabled="!editorStore.hasPendingChanges"
           no-caps
           @click="submitSuggestion" />
         <w-btn
-          class="acrylic-btn ms-2"
+          class="page-edit-btn ms-2"
           v-else-if="editorStore.mode === `create`"
-          flat
-          icon="la:check"
-          color="positive"
+          unelevated
+          icon="tabler:check"
+          color="primary"
           :label="t(`editor.createPage`)"
           :aria-label="t(`editor.createPage`)"
           no-caps
           @click="createPage" />
-        <w-btn-group class="ms-2" v-else flat>
+        <w-btn-group class="page-edit-group ms-2" v-else unelevated>
           <w-btn
-            class="acrylic-btn"
-            flat
-            icon="la:check"
-            color="positive"
+            class="page-edit-btn"
+            unelevated
+            icon="tabler:check"
+            color="primary"
             :label="t(`common.actions.saveChanges`)"
             :aria-label="t(`common.actions.saveChanges`)"
             :disabled="!editorStore.hasPendingChanges"
@@ -410,12 +405,12 @@
             @click.exact="saveChanges(false)"
             @click.ctrl.exact="saveChanges(true)" />
           <template v-if="editorStore.isActive">
-            <w-separator vertical dark />
+            <w-separator vertical />
             <w-btn
-              class="acrylic-btn"
-              flat
-              icon="la:check-double"
-              color="positive"
+              class="page-edit-btn is-split"
+              unelevated
+              icon="tabler:checks"
+              color="primary"
               :aria-label="t(`common.actions.saveAndClose`)"
               :disabled="!editorStore.hasPendingChanges"
               @click="saveChanges(true)">
@@ -458,16 +453,41 @@ import CollabPresence from '@/components/CollabPresence.vue'
 import IconPickerDialog from '@/components/IconPickerDialog.vue'
 import { apiErrorMessage } from '@/helpers/apiError'
 import { pageIconColorClass, pageIconColorValue } from '@/helpers/pageIconColors'
+import { usePageFullWidth } from '@/composables/pageFullWidth'
 
-/**
- * How long the bell swings for, in milliseconds. Matches the `w-bell-ring` animation below — the class
- * has to come off once it has played, or the next watch would not play it again.
- */
-const BELL_RING_MS = 700
+import PageActionsCol from '@/components/PageActionsCol.vue'
 
 // STORES
 
+const props = defineProps({
+  /**
+   * Drawn as the page bar's buttons and nothing else: the title and description are the article's
+   * own, in its column (`pages/Index.vue`), the way Docmost lays a page out. While a page is edited
+   * the bar keeps only the editing actions.
+   */
+  bar: {
+    type: Boolean,
+    default: false
+  },
+  /**
+   * The icon, title and description alone, as the visual editor's first lines (its `head` slot):
+   * the fields of the page being written, in its column. The markdown editor keeps the whole header.
+   */
+  fields: {
+    type: Boolean,
+    default: false
+  }
+})
+
 const commonStore = useCommonStore()
+
+const fullWidth = usePageFullWidth()
+
+/** For the foot of the page bar's menu, as Docmost's has: the words of the page as it is drawn. */
+const wordCount = computed(() => {
+  const text = new DOMParser().parseFromString(pageStore.render || '', 'text/html').body.textContent
+  return text.split(/\s+/).filter(Boolean).length
+})
 const editorStore = useEditorStore()
 const flagsStore = useFlagsStore()
 const pageStore = usePageStore()
@@ -557,7 +577,6 @@ const state = reactive({
    * that watching a page again a minute later rings it again — a class left on plays once and never
    * plays a second time.
    */
-  bellRinging: false,
   /** Whether an export is being made, which takes the server a few seconds. One at a time. */
   exporting: false,
   /**
@@ -606,7 +625,9 @@ watch(
   here because the buttons do.
 */
 onMounted(() => {
-  EVENT_BUS.on('savePage', savePageFromShortcut)
+  if (!props.fields) {
+    EVENT_BUS.on('savePage', savePageFromShortcut)
+  }
 })
 
 onBeforeUnmount(() => {
@@ -695,6 +716,20 @@ function onEditableInput(field, event) {
   Tidied on the way out rather than as it is typed: a pasted line break or a run of spaces has no
   business in a title, but collapsing them under the caret would move it while someone is still going.
 */
+/** Enter in the title goes on to the description, as a line break would in a document. */
+function focusDescription() {
+  descriptionEl.value?.focus()
+}
+
+/**
+ * Enter in the description goes on into the page itself, as Enter in Docmost's title does: the Visual
+ * editor's document where it is the one open, and otherwise only out of the field.
+ */
+function focusBody() {
+  descriptionEl.value?.blur()
+  document.querySelector('.visual-editor-content')?.focus()
+}
+
 function onEditableBlur(field, event) {
   const tidied = event.target.textContent.replace(/\s+/g, ' ').trim()
   if (tidied !== pageStore[field]) {
@@ -1065,12 +1100,6 @@ function reviewSubmission(submission) {
  */
 async function toggleWatch() {
   const watching = !pageStore.isWatching
-  if (watching) {
-    state.bellRinging = true
-    setTimeout(() => {
-      state.bellRinging = false
-    }, BELL_RING_MS)
-  }
   try {
     await pageStore.pageWatch(watching)
   } catch (err) {
@@ -1105,59 +1134,10 @@ function notImplemented() {
   reaches only this one's markup.
 */
 @media (max-width: $breakpoint-xs-max) {
-  .page-header-actions:not(.has-editor-actions) {
+  /* -> Not the page bar's: there it is the only way to anything the page offers */
+  .page-header:not(.is-bar) .page-header-actions:not(.has-editor-actions) {
     display: none;
   }
-}
-
-/*
-  The bell swinging as a page starts being watched.
-
-  On the icon inside the button rather than on the button itself, so the ripple, the hover tint and the
-  hit area all stay where they are while only the drawing moves. `transform-origin` at the top centre
-  is what makes it swing from its mounting instead of spinning about its middle.
-
-  `:deep`, because the icon is rendered by `WBtn` and a scoped rule would not reach into it.
-*/
-.is-ringing :deep(svg) {
-  animation: w-bell-ring 0.7s ease-in-out;
-  transform-origin: top center;
-}
-
-@keyframes w-bell-ring {
-  0% {
-    transform: rotate(0);
-  }
-  15% {
-    transform: rotate(18deg);
-  }
-  30% {
-    transform: rotate(-14deg);
-  }
-  45% {
-    transform: rotate(10deg);
-  }
-  60% {
-    transform: rotate(-7deg);
-  }
-  75% {
-    transform: rotate(4deg);
-  }
-  100% {
-    transform: rotate(0);
-  }
-}
-
-/* -> A swinging bell says nothing the colour change does not; for a reader who asked for less motion
-   it is noise with a vestibular cost, so it simply does not swing. */
-@media (prefers-reduced-motion: reduce) {
-  .is-ringing :deep(svg) {
-    animation: none;
-  }
-}
-/* -> Twinned under the Reduce Motion profile setting; see `css/_animation.scss` */
-.body--reduce-motion .is-ringing :deep(svg) {
-  animation: none;
 }
 
 /*

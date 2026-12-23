@@ -34,7 +34,7 @@ const OUT = path.join(SRC, 'assets/icons.generated.js')
  * The skip is silent on purpose: `prefix:name` also describes every permission string in the frontend
  * (`write:pages`, `manage:system`), and those must not be mistaken for icons.
  */
-const SETS = ['mdi', 'la']
+const SETS = ['mdi', 'la', 'tabler']
 
 /**
  * A quoted string that is EXACTLY an Iconify reference. Requiring the whole literal to match is what

@@ -166,7 +166,8 @@ import {
   locateAnchor,
   paintHighlight,
   placeBeside,
-  scrollRangeIntoView
+  scrollRangeIntoView,
+  selectedRangeIn
 } from '@/helpers/annotations'
 import { renderComment } from '@/renderers/comment'
 
@@ -319,31 +320,8 @@ function onKeyUp(ev) {
   }
 }
 
-/**
- * The reader's selection, cut down to the article.
- *
- * A drag that runs past the end of the article into what follows it is still a passage of the
- * article -- the overshoot is cut off rather than the whole drag refused.
- */
-function selectedRange() {
-  const selection = window.getSelection()
-  if (!props.root || !selection || selection.rangeCount < 1 || selection.isCollapsed) {
-    return null
-  }
-  const range = selection.getRangeAt(0).cloneRange()
-  const article = document.createRange()
-  article.selectNodeContents(props.root)
-  if (range.compareBoundaryPoints(Range.START_TO_START, article) < 0) {
-    range.setStart(article.startContainer, article.startOffset)
-  }
-  if (range.compareBoundaryPoints(Range.END_TO_END, article) > 0) {
-    range.setEnd(article.endContainer, article.endOffset)
-  }
-  return range.collapsed ? null : range
-}
-
 function pickSelection() {
-  const range = selectedRange()
+  const range = selectedRangeIn(props.root)
   if (!range) {
     return
   }

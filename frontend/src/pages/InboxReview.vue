@@ -14,20 +14,19 @@
         <div class="text-body2">{{ t('inbox.pendingReviewInfo') }}</div>
         <w-banner
           v-if="state.submissions.length < 1 && state.loading < 1"
-          class="mt-6"
-          rounded
-          :class="dark.isActive ? `bg-dark-4 text-grey-4` : `bg-grey-2 text-grey-8`">
-          {{ t('inbox.reviewNone') }}
+          class="inbox-empty mt-6"
+          rounded>
+          <div class="inbox-empty-title">{{ t('inbox.reviewNone') }}</div>
         </w-banner>
-        <w-list v-else class="mt-6" bordered separator>
+        <w-list v-else class="inbox-list mt-6">
           <w-item
             v-for="submission of state.submissions"
             :key="submission.id"
             clickable
             @click="openSubmission(submission)">
             <w-item-section avatar>
-              <w-avatar color="secondary" text-color="white" rounded>
-                <w-icon name="la:file-alt" />
+              <w-avatar class="inbox-entry-icon" rounded size="36px">
+                <w-icon name="la:file-alt" size="20px" />
               </w-avatar>
             </w-item-section>
             <w-item-section>
@@ -155,7 +154,6 @@ import * as monaco from 'monaco-editor'
 
 import { MarkdownRenderer } from '@/renderers/markdown'
 
-import { useDark } from '@/composables/dark'
 import { useMeta } from '@/composables/meta'
 import { notify } from '@/composables/notify'
 import { confirm } from '@/composables/dialog'
@@ -164,10 +162,6 @@ import { useEditorStore } from '@/stores/editor'
 import { useSiteStore } from '@/stores/site'
 import { useUserStore } from '@/stores/user'
 import { apiErrorMessage } from '@/helpers/apiError'
-
-// COMPOSABLES
-
-const dark = useDark()
 
 // ROUTER
 
@@ -333,10 +327,10 @@ function mountEditor() {
     inherit: true,
     rules: [],
     colors: {
-      'editor.background': '#070a0d',
-      'editor.lineHighlightBackground': '#0d1117',
+      'editor.background': '#262624',
+      'editor.lineHighlightBackground': '#2b2b29',
       'editorLineNumber.foreground': '#546e7a',
-      'editorGutter.background': '#0d1117'
+      'editorGutter.background': '#2b2b29'
     }
   })
 

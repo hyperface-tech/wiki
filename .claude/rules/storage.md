@@ -252,6 +252,11 @@ misconfigured one reads healthy until something is actually asked of it.
   has to come off the tree rather than the file: the stem is looked up first and only counts as the
   page if `pages.storageFileNameOf` matches the name that went, so a deleted `readme.pdf` never takes
   the page `readme` with it.
+- **A renamed page is moved, not recreated.** `followRename` turns a git rename of a page file
+  (same extension, not a root README standing in for the home page, a free destination) into
+  `pages.movePage` inside the import scope, before `importTree` runs — so the import then updates the
+  same page at its new path, and its id, and with it its comments, history, owners and ratings, survive.
+  Anything else a rename can be falls back to importing the new path and deleting the old one.
 - **A conflict is settled, never left open.** The queue's commits go onto the remote with `rebase
   --onto origin/<branch> <agreed commit>`, and a rebase that conflicts stops and waits for a human
   this working copy does not have. `rebaseOnto` therefore rolls a conflicted rebase back and runs it

@@ -238,6 +238,8 @@ async function applyTheme() {
   setCssVar('accent', userStore.getAccessibleColor('accent', brand.accent))
   setCssVar('header', userStore.getAccessibleColor('header', siteStore.theme.colorHeader))
   setCssVar('sidebar', userStore.getAccessibleColor('sidebar', siteStore.theme.colorSidebar))
+  document.body.classList.toggle('body--header-light', siteStore.headerIsLight)
+  document.body.classList.toggle('body--sidebar-light', siteStore.sidebarIsLight)
   setCssVar('positive', userStore.getAccessibleColor('positive', '#02C39A'))
   setCssVar('negative', userStore.getAccessibleColor('negative', '#f03a47'))
 

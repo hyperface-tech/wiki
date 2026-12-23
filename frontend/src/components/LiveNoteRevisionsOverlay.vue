@@ -247,10 +247,10 @@ async function mountEditor() {
     inherit: true,
     rules: [],
     colors: {
-      'editor.background': '#070a0d',
-      'editor.lineHighlightBackground': '#0d1117',
+      'editor.background': '#262624',
+      'editor.lineHighlightBackground': '#2b2b29',
       'editorLineNumber.foreground': '#546e7a',
-      'editorGutter.background': '#0d1117'
+      'editorGutter.background': '#2b2b29'
     }
   })
   diffEditor = monaco.editor.createDiffEditor(diffEl.value, {

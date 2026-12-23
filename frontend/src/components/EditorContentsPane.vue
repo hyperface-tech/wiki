@@ -138,7 +138,7 @@ const currentHeadingLine = computed(() => {
   display: flex;
   flex-direction: column;
   // -> The editors' own `$editor-height`, which it stands beside
-  height: calc(100vh - 64px - 96px);
+  height: calc(100vh - 44px - 96px);
   font-size: 0.8rem;
   line-height: 1.3;
 

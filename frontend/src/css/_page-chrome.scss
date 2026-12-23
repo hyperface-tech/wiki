@@ -136,8 +136,8 @@ $toc-overlay-max: 749.98px;
   @include hairline-edge(bottom, --page-breadcrumbs-rule);
 
   @at-root .body--light & {
-    background: linear-gradient(to bottom, $grey-1 0%, $grey-3 100%) border-box;
-    --page-breadcrumbs-rule: #{$grey-4};
+    background: #fff border-box;
+    --page-breadcrumbs-rule: #dee2e6;
   }
   /*
     The bar sets a background per theme, so it owes a foreground too: the LAST crumb -- the current
@@ -293,7 +293,14 @@ $toc-overlay-max: 749.98px;
 }
 
 .page-header {
-  height: 95px;
+  /*
+    A minimum, so a title long enough to wrap grows the bar instead of being cut off at the bottom --
+    which the editor's header, never collapsible, otherwise did. See `.is-collapsible` below for the
+    view's. Never shrunk either: in the editor's column the editor below takes every pixel it is
+    allowed, and squeezed the header back down under its own text.
+  */
+  min-height: 95px;
+  flex-shrink: 0;
   @include hairline-edge(top, --page-header-rule);
   @include hairline-edge(bottom, --page-header-underline, before);
 
@@ -307,7 +314,7 @@ $toc-overlay-max: 749.98px;
     a page with no description gets a bar shorter still.
   */
   @media (max-width: $breakpoint-xs-max) {
-    height: auto;
+    min-height: 0;
   }
 
   /*
@@ -342,9 +349,9 @@ $toc-overlay-max: 749.98px;
     --page-header-tint-strength: 10%;
     background:
       var(--page-header-glow) border-box,
-      linear-gradient(to bottom, $grey-2 0%, $grey-1 100%) border-box;
+      #fff border-box;
     --page-header-rule: #fff;
-    --page-header-underline: #{$grey-4};
+    --page-header-underline: transparent;
 
     &::before {
       background-image: var(--page-header-line);
@@ -382,8 +389,17 @@ $toc-overlay-max: 749.98px;
       line-height: 2rem;
     }
 
+    font-weight: 700;
+    letter-spacing: -0.025em;
+
+    /* -> A document's title rather than a bar's label: the largest type on the page, as Docmost sets it */
+    @media (min-width: 600px) {
+      font-size: 2.25rem;
+      line-height: 2.75rem;
+    }
+
     @at-root .body--light & {
-      color: $grey-9;
+      color: #212529;
     }
     @at-root .body--dark & {
       color: #fff;
@@ -391,7 +407,7 @@ $toc-overlay-max: 749.98px;
   }
   &-subtitle {
     @at-root .body--light & {
-      color: $grey-7;
+      color: #868e96;
     }
     @at-root .body--dark & {
       color: rgba(255, 255, 255, 0.6);
@@ -621,7 +637,7 @@ $toc-overlay-max: 749.98px;
     the rail's own value is too near the strip to be seen against it.
   */
   @at-root .body--light & {
-    --page-chrome-rule: #{$grey-4};
+    --page-chrome-rule: #e9ecef;
   }
   @at-root .body--dark & {
     /* -> Half a step above the rail's own `$dark-4`, which the edge was drawn in exactly and read a
@@ -670,54 +686,41 @@ $toc-overlay-max: 749.98px;
   The Talk view's surface: the pale end of the page header's gradient (`.page-header` above), so
   the comments drawn on it as white cards (`PageComment.vue`) have something to stand off.
 
-  On the body rather than on the column, which also holds the footer: the footer is the same in
-  every view and should not change colour with the tab. The selected Talk tab is drawn in the same
-  value -- see the end of `PageViewTabs.vue` -- because the tab and what is under it are one surface.
+  On the body rather than on the column, which also holds the footer, which should not change colour.
 
-  A feedback board's front page stands on it too, for the same reason: its ideas are cards
-  (`PageFeedback.vue`), drawn the way the Talk view's comments are. And so does an idea, so that
+  A feedback board's front page: its ideas are cards (`PageFeedback.vue`). And an idea, so that
   following one from its board does not change the ground under it: its head is a card
-  (`PageFeedbackIdea.vue`) and its discussion is the Talk view's cards.
+  (`PageFeedbackIdea.vue`) and its discussion is comment cards.
 */
-.page-article-col.is-talk .page-container-body,
 .page-article-col.is-feedback-board .page-container-body,
 .page-article-col.is-idea .page-container-body {
   @at-root .body--light & {
-    background-color: $grey-1;
+    background-color: #fff;
   }
   @at-root .body--dark & {
     background-color: $dark-3;
   }
 }
 
-/*
-  The Talk view's column (`pages/Index.vue`): two headed groups of full-width buttons, comments and
-  then annotations, laid out from the top of the column like the article's own column is.
-*/
-.page-talk-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 1rem;
+/* -> Secondary actions -- the editor's Close -- as bordered white buttons, the way Docmost draws a default button */
+.page-talk-btn {
+  border: 1px solid #dee2e6;
+  background-color: #fff;
+  color: #212529;
 
-  .w-btn {
-    justify-content: flex-start;
-    width: 100%;
+  &:hover {
+    background-color: #f8f9fa;
   }
-}
 
-.page-talk-actions-count {
-  margin-inline-start: auto;
-}
+  .w-icon {
+    color: #868e96;
+  }
 
-.page-talk-actions-title {
-  display: flex;
-  align-items: center;
-}
-
-/* -> Edge to edge, as the separators between the article column's own sections are */
-.page-talk-actions-sep {
-  margin: 0.5rem -1rem;
+  @at-root .body--dark & {
+    border-color: rgba(255, 255, 255, 0.14);
+    background-color: transparent;
+    color: rgba(255, 255, 255, 0.87);
+  }
 }
 
 .page-sidebar {
@@ -779,7 +782,7 @@ $toc-overlay-max: 749.98px;
   }
 
   @at-root .body--light & {
-    background-color: $grey-2;
+    background-color: #fff;
   }
   @at-root .body--dark & {
     background-color: $dark-5;
@@ -807,7 +810,7 @@ $toc-overlay-max: 749.98px;
     }
   }
   @at-root .body--dark & .w-separator {
-    --w-hairline-color: #070a0d;
+    --w-hairline-color: #262624;
   }
 
   /*
@@ -865,15 +868,484 @@ $toc-overlay-max: 749.98px;
 .page-annotation-quote {
   display: -webkit-box;
   margin-bottom: 4px;
-  padding: 1px 0 1px 10px;
+  padding: 8px;
   overflow: hidden;
-  border-left: 3px solid var(--q-warning);
+  border-left: 2px solid #868e96;
+  background-color: rgba(134, 142, 150, 0.1);
   font-size: 13px;
-  font-style: italic;
   line-height: 1.5;
-  opacity: 0.8;
+
+  @at-root .body--dark & {
+    border-left-color: rgba(255, 255, 255, 0.4);
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+
   word-break: break-word;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
+}
+
+/*
+  THE PAGE AS DOCMOST LAYS IT OUT
+  ===============================
+
+  One 44px bar over the page -- where it is on the left, what can be done with it on the right -- and
+  under it the text in one centred column, the title first. What was a header band, a strip of tabs, a
+  column of contents and a rail of buttons is all in that bar now (`pages/Index.vue`, `PageHeader.vue`
+  in its `bar` form). Measured off Docmost at 1440px: a 900px column with 48px of padding a side,
+  so 804px of text.
+*/
+.page-bar {
+  height: 44px;
+  flex-shrink: 0;
+  font-size: 14px;
+
+  // -> No rule under it: the bar is set apart by the space under it alone
+  --page-breadcrumbs-rule: transparent;
+  border-bottom: 0;
+
+  &::after {
+    display: none;
+  }
+
+  @at-root .body--dark & {
+    background: $dark;
+  }
+}
+
+.page-bar-actions {
+  gap: 4px;
+}
+
+.page-header.is-bar {
+  min-height: 0;
+  padding: 0;
+  background: none;
+
+  &::before,
+  &::after {
+    display: none;
+  }
+
+  .page-header-actions {
+    gap: 4px;
+    padding: 0;
+  }
+
+  // -> Edit as a soft grey button among the icons, no border, rather than a block of colour. Reading
+  //    only: while editing, the primary button in this bar is Save, which keeps its colour
+  // -> Its colour is an inline style (`WBtn`), hence matched on it and overridden with `!important`
+  &:not(.is-editing) .page-header-actions .w-btn[style*='background-color: var(--color-primary)'] {
+    height: 30px;
+    min-height: 30px !important;
+    margin-inline: 4px 6px;
+    padding: 0 12px 0 10px !important;
+    border: 0;
+    border-radius: 6px;
+    box-shadow: none;
+    background: #f1f3f5 !important;
+    color: #343a40 !important;
+    font-size: 14px;
+    font-weight: 500;
+
+    .w-icon {
+      margin-inline-end: 6px;
+      font-size: 16px;
+    }
+
+    &:hover {
+      background: #e9ecef !important;
+    }
+
+    @at-root .body--dark & {
+      background: rgb(255 255 255 / 0.08) !important;
+      color: #fff !important;
+
+      &:hover {
+        background: rgb(255 255 255 / 0.14) !important;
+      }
+    }
+  }
+}
+
+.page-bar-btn {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  border-radius: 6px;
+  color: #495057 !important;
+  font-size: 14px;
+
+  .w-icon {
+    font-size: 20.58px !important;
+  }
+
+  @at-root .body--dark & {
+    color: rgb(255 255 255 / 0.7) !important;
+  }
+
+  &.is-active {
+    background-color: #f1f3f5;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.08);
+    }
+  }
+}
+
+.page-edit-btn {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+
+  // -> Close: outlined and quiet, so Save is the one thing that reads as the action
+  &.is-ghost {
+    border: 1px solid #dee2e6;
+    background: transparent !important;
+    color: #495057 !important;
+
+    &:hover {
+      background: #f1f3f5 !important;
+    }
+
+    @at-root .body--dark & {
+      border-color: rgb(255 255 255 / 0.16);
+      color: rgb(255 255 255 / 0.8) !important;
+
+      &:hover {
+        background: rgb(255 255 255 / 0.08) !important;
+      }
+    }
+  }
+
+  // -> The second half of Save: just the icon, joined to it by a hairline
+  &.is-split {
+    padding: 0 8px;
+  }
+}
+
+// -> One pill, rounded at the ends only, whatever its halves
+.page-edit-group {
+  border-radius: 6px;
+
+  .page-edit-btn:first-child {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .page-edit-btn:last-child {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+}
+
+.page-bar-count {
+  top: 2px !important;
+  right: 0 !important;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+  line-height: 14px;
+}
+
+.page-bar-menu {
+  font-size: 14px;
+
+  // -> Docmost's rows: 34px, a 16px icon and a short gap to the label
+  .w-item {
+    min-height: 34px;
+    padding-block: 4px;
+  }
+
+  .w-item-section--avatar,
+  .w-item__section--avatar {
+    min-width: 28px;
+    padding-inline-end: 8px;
+    color: #495057;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.7);
+    }
+  }
+
+  .w-list {
+    padding-block: 4px;
+  }
+}
+
+/* -> What the page is, at the foot of the menu, as Docmost's carries its word count and dates */
+.page-bar-menu-foot {
+  margin-top: 4px;
+  padding: 8px 16px 4px;
+  border-top: 1px solid #e9ecef;
+  color: #868e96;
+  font-size: 12px;
+  line-height: 1.5;
+
+  strong {
+    color: #495057;
+    font-weight: 500;
+  }
+
+  @at-root .body--dark & {
+    border-color: rgb(255 255 255 / 0.08);
+
+    strong {
+      color: rgb(255 255 255 / 0.8);
+    }
+  }
+}
+
+/*
+  The text column: Docmost's measure, or the whole width with Full width on. Under `.page-container`
+  so it outranks the theme's Centered content width (`.is-centered .page-measure` above), which it
+  replaces.
+*/
+.page-container .page-container-body .page-measure {
+  box-sizing: border-box;
+  max-width: 900px;
+  margin-inline: auto;
+  padding-inline: 48px;
+
+  // -> The comment cards' margin is beside the column, not taken out of it -- at either width
+  &.has-annotation-rail {
+    max-width: calc(900px + 316px);
+    padding-inline-end: calc(48px + 316px);
+  }
+
+  &.is-full-width {
+    max-width: none;
+  }
+
+  @media (max-width: $breakpoint-xs-max) {
+    padding-inline: 0;
+  }
+}
+
+.page-doc-title {
+  margin: 48px 0 16px;
+  color: #212529;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+
+  @at-root .body--dark & {
+    color: #fff;
+  }
+
+  @media (max-width: $breakpoint-xs-max) {
+    margin-top: 16px;
+    font-size: 30px;
+  }
+}
+
+/*
+  The contents, tags and the rest of the old column as a panel from the right, opened from the page
+  bar, at every width: Docmost's table of contents. No dimming behind it on a wide window -- the scrim
+  is still there to close it on a click outside, only clear.
+*/
+.page-sidebar.is-panel {
+  position: fixed;
+  // -> Under the site's bar and the page's, as the comments panel is, so neither is covered
+  top: 88px;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  width: 320px;
+  max-width: 85vw;
+  transform: translateX(100%);
+  transition: transform 0.2s var(--ease-standard);
+  border-inline-start: 1px solid #e9ecef;
+  box-shadow: -8px 0 24px rgb(0 0 0 / 0.06);
+
+  &.is-open {
+    transform: none;
+  }
+
+  @media (max-width: $breakpoint-xs-max) {
+    top: 0;
+  }
+
+  @at-root .body--dark & {
+    border-color: rgb(255 255 255 / 0.08);
+  }
+}
+
+@media (min-width: 750px) {
+  .page-sidebar-scrim {
+    background-color: transparent;
+  }
+}
+
+/*
+  The Talk sidebar (`Index.vue`): Docmost's comments aside, fixed to the right of the window under the
+  site's bar and the page's, holding the Talk view. The page gives up its width while it is open
+  (`.has-comments-panel`), so no text is under it.
+*/
+$comments-panel-width: 380px;
+
+.page-container.has-comments-panel {
+  margin-inline-end: $comments-panel-width;
+}
+
+.page-comments-panel {
+  position: fixed;
+  top: 88px;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  width: $comments-panel-width;
+  padding: 0 12px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-inline-start: 1px solid #e9ecef;
+  background-color: #fff;
+  scrollbar-width: thin;
+
+  @at-root .body--dark & {
+    border-color: rgb(255 255 255 / 0.08);
+    background-color: $dark;
+  }
+
+  @media (max-width: $breakpoint-xs-max) {
+    top: 0;
+    width: 100%;
+  }
+
+  .page-talk {
+    font-size: 14px;
+  }
+}
+
+.page-comments-panel-head {
+  position: sticky;
+  top: 0;
+  // -> Over the floating actions of a message scrolled up under it (`.page-comment-footer`)
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 -12px 8px;
+  padding: 10px 8px 8px 12px;
+  background: inherit;
+  color: #212529;
+  font-size: 15px;
+  font-weight: 600;
+
+  @at-root .body--dark & {
+    color: #e0ded9;
+  }
+}
+
+
+/*
+  The visual editor's first lines: the page's icon, title and description (`PageHeader` with `fields`,
+  in `EditorVisual`'s `head` slot), set as Docmost sets them -- the title in the page view's
+  `.page-doc-title` type, at the start of the text column, scrolling with the text under it.
+*/
+.page-header.is-fields {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  background: none;
+
+  &::before,
+  &::after {
+    display: none;
+  }
+
+  .page-header-icon {
+    padding: 0 0 8px;
+
+    // -> No icon, no row for one; it is still set under Page Properties
+    &:not(:has(svg)) {
+      display: none;
+    }
+  }
+
+  .page-header-text {
+    padding: 0;
+  }
+
+  .page-header-title {
+    color: #212529;
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+
+    @at-root .body--dark & {
+      color: #f8f9fa;
+    }
+  }
+
+  .page-header-subtitle {
+    margin-top: 8px;
+    font-size: 15px;
+  }
+}
+
+/*
+  A comment's own controls, shared by the sidebar's messages (`PageComment.vue`) and the margin's
+  (`CommentActions.vue`): global, as the margin can be up while the sidebar's chunk is not.
+*/
+/* -> At the far end of the byline: resolve and the menu, quiet until wanted */
+.page-comment-tools {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  margin-inline-start: auto;
+  gap: 0;
+}
+
+.page-comment-tool {
+  color: #868e96 !important;
+  // -> A soft square tile on hover, as the page's own icon buttons have, rather than a full circle
+  border-radius: 6px !important;
+  transition:
+    background-color 0.15s var(--ease-standard),
+    color 0.15s var(--ease-standard);
+
+  &:hover {
+    background-color: #f1f3f5 !important;
+    color: #343a40 !important;
+  }
+
+  &:active {
+    background-color: #e9ecef !important;
+    transform: none !important;
+  }
+
+  @at-root .body--dark & {
+    color: rgba(255, 255, 255, 0.5) !important;
+
+    &:hover {
+      background-color: rgb(255 255 255 / 0.1) !important;
+      color: #fff !important;
+    }
+
+    &:active {
+      background-color: rgb(255 255 255 / 0.18) !important;
+    }
+  }
+}
+
+.page-comment-tool.is-copied {
+  color: var(--q-positive) !important;
+}
+
+.page-comment-resolve.is-resolved {
+  color: var(--q-positive) !important;
+}
+
+/* -> The menu's own, a wiki-wide `WMenu`: the page menu's rows, a step smaller */
+.page-comment-menu.page-bar-menu {
+  font-size: 13px;
 }

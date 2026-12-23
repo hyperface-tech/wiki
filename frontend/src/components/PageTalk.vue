@@ -19,9 +19,34 @@
           {{ t('common.comments.beFirst') }}
         </div>
       </div>
-      <template v-for="thread of threads" :key="thread.id">
-        <div class="page-talk-thread">
+      <!-- -> Which threads to show: the ones still being worked through, or what was settled -->
+      <div
+        v-if="hasResolvable"
+        class="page-talk-filter"
+        role="radiogroup"
+        :aria-label="t('common.comments.filterLabel')">
+        <button
+          v-for="choice of FILTERS"
+          :key="choice"
+          type="button"
+          role="radio"
+          class="page-talk-filter-btn"
+          :class="{ 'is-active': state.filter === choice }"
+          :aria-checked="state.filter === choice"
+          @click="state.filter = choice">
+          {{ t(`common.comments.filter.${choice}`) }}
+          <span class="page-talk-filter-count">{{ filterCounts[choice] }}</span>
+        </button>
+      </div>
+      <div v-if="threads.length > 0 && shownThreads.length < 1" class="page-talk-filter-empty">
+        {{ t(`common.comments.filterEmpty.${state.filter}`) }}
+      </div>
+      <template v-for="thread of shownThreads" :key="thread.id">
+        <div class="page-talk-thread" :class="{ 'is-resolved': isResolved(thread) }">
           <page-comment
+            :class="{
+              'is-reply-target': state.replyToId === thread.id && thread.replies.length > 0
+            }"
             :comment="thread"
             :mentions="state.mentions"
             :can-reply="canWrite && isOpen"
@@ -31,13 +56,13 @@
             :editing="state.editingId === thread.id"
             :annotations-found="state.annotationsFound"
             :can-resolve="mayResolve(thread)"
+            :resolvable="Boolean(thread.annotations?.length) && mayResolve(thread)"
+            :resolved="isResolved(thread)"
+            @resolve-thread="resolveThread(thread, !isResolved(thread))"
             :can-edit-notes="mayModify(thread)"
             :editing-annotation-id="state.editingAnnotationId"
             :annotation-busy="state.busy"
             :can-delete-thread="canModerate"
-            :reply-count="thread.replies.length"
-            :replies-collapsed="Boolean(state.collapsed[thread.id])"
-            @toggle-replies="toggleReplies"
             @reply="startReply"
             @edit="startEdit"
             @cancel-edit="state.editingId = null"
@@ -50,9 +75,27 @@
             @cancel-annotation-edit="state.editingAnnotationId = null"
             @save-annotation="saveAnnotation"
             @delete-annotation="confirmDeleteAnnotation" />
+          <!-- -> A long thread opens on its latest replies, the rest a click away above them -->
+          <button
+            v-if="hiddenReplyCount(thread) > 0"
+            type="button"
+            class="page-talk-earlier"
+            @click="state.expanded[thread.id] = true">
+            <w-icon name="tabler:messages" size="14px" />
+            {{
+              isResolved(thread)
+                ? t('common.comments.showReplies', hiddenReplyCount(thread), {
+                    count: hiddenReplyCount(thread)
+                  })
+                : t('common.comments.showEarlierReplies', hiddenReplyCount(thread), {
+                    count: hiddenReplyCount(thread)
+                  })
+            }}
+          </button>
           <page-comment
-            v-for="reply of state.collapsed[thread.id] ? [] : thread.replies"
+            v-for="reply of shownReplies(thread)"
             :key="reply.id"
+            :class="{ 'is-reply-target': state.replyToId === reply.id }"
             :comment="reply"
             :mentions="state.mentions"
             :can-reply="canWrite && isOpen"
@@ -77,11 +120,12 @@
             </div>
             <page-comment-editor
               ref="replyEditor"
+              compact
               v-model="state.replyDraft"
               v-model:author-name="state.authorName"
               v-model:author-email="state.authorEmail"
               cancelable
-              :rows="3"
+              :rows="2"
               :guest="isGuest"
               :busy="state.busy === `reply`"
               :placeholder="t(`common.comments.replyPlaceholder`)"
@@ -89,6 +133,18 @@
               @submit="postComment(thread.id)"
               @cancel="cancelReply" />
           </div>
+          <!-- -> Answering, always one click away at the foot of an open thread, as in a chat -->
+          <button
+            v-else-if="canWrite && isOpen && !isResolved(thread)"
+            type="button"
+            class="page-talk-reply-pill"
+            @click="startReply(thread, { quote: false })">
+            <w-avatar size="20px" :color="avatarColorFor(userStore.id)" text-color="white">
+              <img v-if="userStore.hasAvatar" :src="`/_user/current/avatar`" alt="" />
+              <span v-else>{{ (userStore.name || '?').charAt(0).toUpperCase() }}</span>
+            </w-avatar>
+            <span>{{ t('common.comments.replyPlaceholder') }}</span>
+          </button>
         </div>
       </template>
       <!--
@@ -123,6 +179,8 @@
         <page-comment-editor
           v-else
           ref="newEditor"
+          compact
+          :rows="2"
           v-model="state.draft"
           v-model:author-name="state.authorName"
           v-model:author-email="state.authorEmail"
@@ -150,6 +208,8 @@ import { useSiteStore } from '@/stores/site'
 import { useUserStore } from '@/stores/user'
 
 import { apiErrorMessage } from '@/helpers/apiError'
+import { replyPrefill, shareLiveComments } from '@/helpers/commentThreads'
+import { avatarColorFor } from '@/helpers/avatarColors'
 import { indexText, locateAnchor } from '@/helpers/annotations'
 import { loginLocation } from '@/helpers/loginRedirect'
 import { takesComments } from '@/helpers/pageFeedback'
@@ -231,6 +291,8 @@ const state = reactive({
   mentions: [],
   draft: '',
   replyTo: null,
+  /** The message being answered, which is marked in the thread while the box is open. */
+  replyToId: null,
   replyToName: '',
   replyDraft: '',
   /**
@@ -249,12 +311,20 @@ const state = reactive({
   /** Whether each annotation's passage is still in the article, by id. See the note above. */
   annotationsFound: {},
   /**
-   * The threads whose replies are folded away, by the id of the comment that opens them. Kept across
-   * a reload of the list -- posting somewhere else on the page should not unfold what was folded --
+   * The long threads opened out in full, by the id of the comment that starts them (see
+   * `shownReplies`). Kept across a reload of the list, so posting does not fold a thread back up,
    * but not across pages.
    */
-  collapsed: {}
+  expanded: {},
+  /** Which threads are listed: `open`, `resolved` or `all`. See `FILTERS`. */
+  filter: 'open'
 })
+
+const FILTERS = ['open', 'resolved', 'all']
+
+/** Past this many replies a thread opens on its last `REPLIES_KEPT`, with the rest behind a button. */
+const REPLIES_FOLDED_PAST = 3
+const REPLIES_KEPT = 2
 
 // COMPUTED
 
@@ -339,7 +409,9 @@ const threads = computed(() => {
     //    but dropping one is better than drawing an orphan under the wrong thread
     byId.get(comment.parentId)?.replies.push(comment)
   }
-  return roots
+  // -> Newest discussion first, so what was just said is what is seen; the replies inside a thread
+  //    stay in the order they were said, which is the order they are read in
+  return roots.reverse()
 })
 
 // WATCHERS
@@ -356,7 +428,7 @@ watch(
 watch(
   () => pageStore.id,
   () => {
-    state.collapsed = {}
+    state.expanded = {}
     load()
   }
 )
@@ -424,20 +496,59 @@ async function load() {
   state.loading = false
 }
 
-function toggleReplies(comment) {
-  state.collapsed[comment.id] = !state.collapsed[comment.id]
+/** A thread about passages of the article, every one of them resolved. A plain comment never is. */
+function isResolved(thread) {
+  const annotations = thread.annotations ?? []
+  return annotations.length > 0 && annotations.every((a) => a.resolvedAt)
+}
+
+function passesFilter(thread, filter = state.filter) {
+  return filter === 'all' || (filter === 'resolved') === isResolved(thread)
+}
+
+/** Whether any thread can be resolved at all, which is when the filter has something to tell apart. */
+const hasResolvable = computed(() => threads.value.some((thread) => thread.annotations?.length))
+
+const shownThreads = computed(() =>
+  hasResolvable.value ? threads.value.filter((thread) => passesFilter(thread)) : threads.value
+)
+
+const filterCounts = computed(() =>
+  Object.fromEntries(
+    FILTERS.map((f) => [f, threads.value.filter((thread) => passesFilter(thread, f)).length])
+  )
+)
+
+/**
+ * A long thread opens on its latest replies, and a resolved one on what started it alone: it is
+ * settled, and what was said in it is a click away.
+ */
+function shownReplies(thread) {
+  if (state.expanded[thread.id]) {
+    return thread.replies
+  }
+  if (isResolved(thread)) {
+    return []
+  }
+  return thread.replies.length <= REPLIES_FOLDED_PAST
+    ? thread.replies
+    : thread.replies.slice(-REPLIES_KEPT)
+}
+
+function hiddenReplyCount(thread) {
+  return thread.replies.length - shownReplies(thread).length
 }
 
 /**
- * Unfold the thread a `#comment-<id>` fragment points into, if it is folded, so that the reply it
- * names exists to be scrolled to -- `pages/Index.vue` looks for it on the same hash change, and keeps
- * looking for a few seconds, so unfolding it here is enough.
+ * Open out the thread a `#comment-<id>` fragment points into, so that the reply it names exists to be
+ * scrolled to -- `pages/Index.vue` looks for it on the same hash change, and keeps looking for a few
+ * seconds, so opening it here is enough.
  */
 function onHashChange() {
   const id = window.location.hash.slice(1).replace(/^comment-/, '')
   const parentId = state.comments.find((c) => c.id === id)?.parentId
-  if (parentId && state.collapsed[parentId]) {
-    state.collapsed[parentId] = false
+  if (parentId) {
+    state.expanded[parentId] = true
   }
 }
 
@@ -448,21 +559,24 @@ function startEdit(comment) {
   state.editingId = comment.id
 }
 
-function startReply(comment) {
+/**
+ * Open the reply box under a thread. Started from a message's Reply, the box opens with that message
+ * quoted; the "Write a reply…" field at the foot of the thread opens it empty (`quote: false`), since
+ * nothing in particular is being answered there.
+ */
+function startReply(comment, { quote = true } = {}) {
   state.editingId = null
   // -> A reply always attaches to the thread, so the box opens under it whichever message was
   //    clicked -- but it is addressed to whoever was actually being answered
   state.replyTo = comment.parentId ?? comment.id
-  // -> The box opens at the bottom of the thread, under the replies it is about to join
-  state.collapsed[state.replyTo] = false
   state.replyToName = comment.authorName
   /*
     Started with a mention of whoever is being answered, where they have a handle to be mentioned by
     -- which is also what tells them they were answered. Not of oneself: answering a thread from your
     own comment in it is adding to it, and a mention of you by you notifies nobody.
   */
-  const mention = comment.authorHandle && comment.authorId !== userStore.id
-  state.replyDraft = mention ? `@${comment.authorHandle} ` : ''
+  state.replyToId = comment.id
+  state.replyDraft = quote ? replyPrefill(comment, userStore.id) : ''
   nextTick(() => {
     // -> A ref inside a `v-for` collects into an array, and only one reply box is ever rendered
     const box = Array.isArray(replyEditor.value) ? replyEditor.value[0] : replyEditor.value
@@ -470,7 +584,16 @@ function startReply(comment) {
   })
 }
 
+/**
+ * Answering an older message of a thread: its first words quoted over the reply, since the reply lands
+ * at the bottom of the thread (replies are one level deep), out of sight of what it answers. Not for
+ * the latest message, which the reply sits right under, nor for the thread as a whole.
+ */
+// -> For a message linking to another comment here, to preview it (`PageComment.vue`)
+shareLiveComments(() => state.comments)
+
 function cancelReply() {
+  state.replyToId = null
   state.replyTo = null
   state.replyToName = ''
   state.replyDraft = ''
@@ -640,6 +763,28 @@ async function saveAnnotation({ id, note }) {
   state.busy = ''
 }
 
+/** Every passage of the thread resolved, or opened again, together. */
+async function resolveThread(thread, resolved) {
+  state.busy = thread.id
+  try {
+    for (const annotation of thread.annotations) {
+      if (Boolean(annotation.resolvedAt) !== resolved) {
+        await API_CLIENT.put(`sites/${siteStore.id}/annotations/${annotation.id}/resolved`, {
+          json: { resolved }
+        }).json()
+      }
+    }
+  } catch (err) {
+    notify({
+      type: 'negative',
+      message: t('common.comments.annotationUpdateFailed'),
+      caption: apiErrorMessage(err)
+    })
+  }
+  await load()
+  state.busy = ''
+}
+
 async function resolveAnnotation({ annotation, resolved }) {
   state.busy = annotation.id
   try {
@@ -797,16 +942,181 @@ defineExpose({
 }
 
 /* -> Cards now, so threads are told apart by the space between them rather than by a rule */
-.page-talk-thread + .page-talk-thread {
-  margin-top: 20px;
+/* -> A thread is one card: what started it, its replies, the box answering it */
+.page-talk-thread {
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  background-color: #fff;
+
+  @at-root .body--dark & {
+    border-color: rgba(255, 255, 255, 0.08);
+    background-color: $dark-2;
+  }
 }
 
-/* -> Stepped in as far as the replies are (`.page-comment.is-reply`), since it is where one will land */
-.page-talk-reply {
-  padding: 12px 0 4px 48px;
+.page-talk-thread + .page-talk-thread {
+  margin-top: 10px;
+}
 
-  @media (max-width: $breakpoint-xs-max) {
-    padding-left: 24px;
+/* -> The replies folded out of a long thread, a line over the latest ones (`shownReplies`) */
+.page-talk-earlier {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 12px 4px 46px;
+  border: 0;
+  background: none;
+  color: $primary;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background-color: #f8f9fa;
+  }
+
+  @at-root .body--dark & {
+    border-top-color: rgba(255, 255, 255, 0.06);
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.04);
+    }
+  }
+}
+
+/* -> The filter over the threads, the margin's own (`PageAnnotationsLayer.vue`): a segmented control */
+.page-talk-filter {
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: 10px;
+  padding: 3px;
+  border-radius: 8px;
+  background-color: #f1f3f5;
+
+  @at-root .body--dark & {
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.page-talk-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #495057;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease-standard);
+
+  &:not(.is-active):hover {
+    background-color: rgb(0 0 0 / 0.05);
+  }
+
+  &:not(.is-active):active {
+    background-color: rgb(0 0 0 / 0.09);
+  }
+
+  &.is-active {
+    background-color: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+    color: #212529;
+    font-weight: 500;
+  }
+
+  @at-root .body--dark & {
+    color: rgba(255, 255, 255, 0.7);
+
+    &:not(.is-active):hover {
+      background-color: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    &:not(.is-active):active {
+      background-color: rgba(255, 255, 255, 0.14);
+    }
+
+    &.is-active {
+      background-color: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+  }
+}
+
+.page-talk-filter-count {
+  color: #868e96;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-talk-filter-empty {
+  padding: 8px 2px 16px;
+  color: #868e96;
+  font-size: 13px;
+}
+
+/* -> The message being answered, while the box is open: a bar down its side, as a quote has */
+.page-comment.is-reply-target {
+  box-shadow: inset 3px 0 0 $primary;
+  background-color: rgb(34 139 230 / 0.05);
+}
+
+/* -> Inside the card, under the last reply, where the answer will land */
+.page-talk-reply {
+  padding: 8px 12px 10px;
+  border-top: 1px solid #f1f3f5;
+
+  @at-root .body--dark & {
+    border-top-color: rgba(255, 255, 255, 0.06);
+  }
+}
+
+/* -> "Write a reply…" at the foot of an open thread, Confluence's: a quiet field that opens the box */
+.page-talk-reply-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 24px);
+  margin: 4px 12px 10px;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid #e9ecef;
+  border-radius: 16px;
+  background-color: #f8f9fa;
+  color: #868e96;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: text;
+
+  &:hover {
+    border-color: #ced4da;
+    background-color: #fff;
+  }
+
+  &:active {
+    background-color: #f1f3f5;
+  }
+
+  @at-root .body--dark & {
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.5);
+
+    &:hover {
+      border-color: rgba(255, 255, 255, 0.22);
+      background-color: rgba(255, 255, 255, 0.09);
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    &:active {
+      background-color: rgba(255, 255, 255, 0.14);
+    }
   }
 }
 </style>

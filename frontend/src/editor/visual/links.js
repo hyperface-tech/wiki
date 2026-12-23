@@ -2,6 +2,7 @@ import { Plugin } from 'prosemirror-state'
 
 import { barButton } from './bar'
 import { schema } from './schema'
+import { pastedUrl } from '@/helpers/pasteLink'
 
 /**
  * Editing a link that is already in the page.
@@ -185,6 +186,29 @@ export function linkBar({ onEdit, onRemove, t }) {
       return {
         update,
         destroy: () => dom.remove()
+      }
+    }
+  })
+}
+
+/**
+ * An address pasted over selected text links the text to it, rather than replacing the text with the
+ * address. Not in code, which takes no link.
+ */
+export function linkPaste() {
+  return new Plugin({
+    props: {
+      handlePaste(view, event) {
+        const href = pastedUrl(event.clipboardData)
+        const { from, to, empty, $from } = view.state.selection
+        const type = schema.marks.link
+        if (!href || empty || !view.editable || !$from.parent.type.allowsMarkType(type)) {
+          return false
+        }
+        view.dispatch(
+          view.state.tr.removeMark(from, to, type).addMark(from, to, type.create({ href }))
+        )
+        return true
       }
     }
   })

@@ -8,7 +8,7 @@ import { useUserStore } from './user'
 const CONTENT_CATEGORIES = ['watchedPage', 'pageCreated', 'feedbackStatus']
 
 /** What reading a page's discussion counts as having seen. */
-const DISCUSSION_CATEGORIES = ['watchedPageComment', 'commentReply', 'mention']
+const DISCUSSION_CATEGORIES = ['watchedPageComment', 'commentReply', 'commentLinked', 'mention']
 
 /**
  * The signed-in reader's notifications on this site: the badge count, and the inbox once it is opened.

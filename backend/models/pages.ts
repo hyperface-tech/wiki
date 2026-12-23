@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import {
   pageLinks as pageLinksTable,
   pages as pagesTable,
@@ -406,6 +407,11 @@ export interface Page {
   lastReviewedAt: Date | null
   /** Shown over the article to every reader until somebody marks the page reviewed. */
   lifecycleBanner: LifecycleBanner | null
+  /** How far the content has got, and who last set that and when. See `setStatus`. */
+  status: PageStatus
+  statusUpdatedAt: Date | null
+  /** Null when nobody has set it yet, or that account is gone. */
+  statusUpdatedByName: string | null
 }
 
 /** A template as `listTemplates` reads it: what the From Template dialog lists, and what decides who sees it. */
@@ -751,6 +757,11 @@ function normalizeRedirectContent(content: string | undefined): string {
  * The default leads. Order means nothing to the validation below, but the editor's copy of this list
  * (`helpers/pageBlog.js`) is mapped straight onto its layout dropdown, and the two are kept in step.
  */
+/** How far a page's content has got -- `pages.status`. In the order a page moves through them. */
+export const PAGE_STATUSES = ['draft', 'readyForReview', 'verified'] as const
+
+export type PageStatus = (typeof PAGE_STATUSES)[number]
+
 export const BLOG_LAYOUTS = ['cards', 'list'] as const
 
 /**
@@ -1232,7 +1243,10 @@ class Pages {
       updatedAt: row.updatedAt,
       contentUpdatedAt: row.contentUpdatedAt,
       lastReviewedAt: row.lastReviewedAt ?? null,
-      lifecycleBanner: row.lifecycleBanner ?? null
+      lifecycleBanner: row.lifecycleBanner ?? null,
+      status: row.status ?? 'draft',
+      statusUpdatedAt: row.statusUpdatedAt ?? null,
+      statusUpdatedByName: row.statusUpdatedByName ?? null
     }
   }
 
@@ -2211,12 +2225,14 @@ class Pages {
       return null
     }
 
+    const statusUser = alias(usersTable, 'statusUser')
     const results = await WIKI.db
       .select({
         page: pagesTable,
         isLive: sql<boolean>`${liveCondition(pagesTable)}`.mapWith(Boolean),
         authorName: usersTable.name,
         authorHasAvatar: usersTable.hasAvatar,
+        statusUpdatedByName: statusUser.name,
         // -> The newest version is the page as it stands; one indexed row off `pageHistory_pageId_idx`
         editedVia: sql<
           string | null
@@ -2226,6 +2242,7 @@ class Pages {
       })
       .from(pagesTable)
       .leftJoin(usersTable, eq(usersTable.id, pagesTable.authorId))
+      .leftJoin(statusUser, eq(statusUser.id, pagesTable.statusUpdatedBy))
       .leftJoin(treeTable, eq(treeTable.id, pagesTable.id))
       .where(and(...conditions))
       .limit(1)
@@ -2253,6 +2270,7 @@ class Pages {
         ...row.page,
         authorName: row.authorName,
         authorHasAvatar: row.authorHasAvatar,
+        statusUpdatedByName: row.statusUpdatedByName,
         editedVia: row.editedVia,
         navigationId: row.navigationId,
         navigationMode: row.navigationMode,
@@ -2604,6 +2622,29 @@ class Pages {
   }
 
   /**
+   * Set how far a page's content has got, and note who did it and when.
+   *
+   * Only the status: not a save, so it records no version, moves neither `updatedAt` nor anything a
+   * storage target holds, and is not undone by restoring a version (`EXCLUDED_FROM_META`). Who may
+   * call it is the route's question -- `write:pages` on the page, and `review:pages` to verify.
+   *
+   * @returns Whether the page was there to change
+   */
+  async setStatus(
+    siteId: string,
+    id: string,
+    status: PageStatus,
+    actorId: string | null
+  ): Promise<boolean> {
+    const updated = await WIKI.db
+      .update(pagesTable)
+      .set({ status, statusUpdatedAt: sql`now()`, statusUpdatedBy: actorId })
+      .where(and(eq(pagesTable.id, id), eq(pagesTable.siteId, siteId)))
+      .returning({ id: pagesTable.id })
+    return updated.length > 0
+  }
+
+  /**
    * Update a page. Only the fields present in the patch are touched.
    */
   async updatePage(
@@ -2746,6 +2787,12 @@ class Pages {
     // -> The body, and only the body, is what a lifecycle rule counts content age from
     if (changedFields.includes('content')) {
       values.contentUpdatedAt = sql`now()`
+      // -> What was checked is no longer what the page says: back to a draft, by whoever changed it
+      if (existing.status === 'verified') {
+        values.status = 'draft'
+        values.statusUpdatedAt = sql`now()`
+        values.statusUpdatedBy = actor.id
+      }
     }
 
     await WIKI.db.update(pagesTable).set(values).where(eq(pagesTable.id, id))

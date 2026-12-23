@@ -75,6 +75,10 @@ const EXCLUDED_FROM_META = new Set([
   'contentUpdatedAt',
   'lastReviewedAt',
   'lifecycleBanner',
+  // -> Nor the status, nor who set it: a restore does not un-verify a page, or verify one
+  'status',
+  'statusUpdatedAt',
+  'statusUpdatedBy',
   // -> Not something a version records either: restoring one from before the page was locked must
   //    not unlock it, nor one from before it was unlocked lock it again
   'isEditLocked',

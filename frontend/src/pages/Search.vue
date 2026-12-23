@@ -949,6 +949,221 @@ $card-gutter-max: 1199.98px;
   }
 }
 
+/*
+  Flat, as the rest of the app now is: the page's own background rather than a dark backdrop with a
+  floating card, hairlines instead of shadows, quiet rows for the sort choices, and results that are a
+  list of titles and excerpts rather than a stack of panels. Declared last so it replaces what the card
+  above set, and the narrow-screen rules (which only move things around) keep working.
+*/
+.layout-search {
+  @at-root .body--light & {
+    background-color: #fff;
+  }
+  @at-root .body--dark & {
+    background-color: #262624;
+  }
+
+  &:before,
+  &:after {
+    display: none;
+  }
+
+  &-card {
+    margin: 0 auto;
+    width: 100%;
+    max-width: none;
+    min-height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+
+    @at-root .body--light & {
+      background-color: #fff;
+    }
+    @at-root .body--dark & {
+      background-color: #262624;
+    }
+  }
+
+  &-sd {
+    flex: 0 0 260px;
+    border-radius: 0;
+    padding: 16px 12px;
+
+    @at-root .body--light & {
+      background-color: #f8f9fa;
+      border-right: 1px solid #e9ecef;
+      box-shadow: none;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29;
+      border-right: 1px solid #3a3a37;
+      box-shadow: none;
+    }
+
+    .section-header {
+      padding: 8px 8px 6px;
+      border: 0;
+      background: none !important;
+      color: #868e96 !important;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+
+      @at-root .body--dark & {
+        color: rgb(255 255 255 / 0.5) !important;
+      }
+
+      &:not(:first-child) {
+        margin-top: 12px;
+      }
+    }
+
+    .w-list .w-item {
+      min-height: 34px;
+      margin-bottom: 2px;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: background-color 0.15s var(--ease-standard);
+
+      &:hover {
+        background-color: rgb(0 0 0 / 0.05);
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.08);
+        }
+      }
+
+      &.is-active {
+        background: #e7f5ff;
+        color: #1971c2;
+        font-weight: 500;
+
+        @at-root .body--dark & {
+          background: rgb(77 171 247 / 0.16);
+          color: #74c0fc;
+        }
+
+        .w-icon,
+        iconify-icon {
+          color: inherit;
+        }
+      }
+    }
+
+    // -> Plain fields: a hairline and the surface colour, no relief
+    .w-field,
+    .w-input,
+    .w-select {
+      box-shadow: none !important;
+      border-radius: 6px;
+    }
+
+    .w-field,
+    .w-field * {
+      box-shadow: none !important;
+      background-image: none !important;
+    }
+
+    .w-field * {
+      background-color: transparent !important;
+    }
+
+    .w-field {
+      border: 1px solid #dee2e6 !important;
+      background-color: #fff !important;
+
+      @at-root .body--dark & {
+        border-color: #4a4a46 !important;
+        background-color: #262624 !important;
+      }
+    }
+  }
+
+  .w-page {
+    max-width: 980px;
+    padding: 24px 32px;
+    border-left: 0 !important;
+
+    // -> The section title: plain and large, over a hairline, as the inbox's
+    .section-header {
+      align-items: baseline;
+      margin: 0 0 8px;
+      padding: 0 0 12px;
+      border-bottom: 1px solid #e9ecef;
+      background: none !important;
+      color: inherit !important;
+      font-size: 20px;
+      font-weight: 600;
+
+      @at-root .body--dark & {
+        border-bottom-color: #3a3a37;
+      }
+
+      .text-caption {
+        color: #868e96;
+        font-size: 13px;
+        font-weight: 400;
+      }
+    }
+  }
+
+  &-results {
+    > .w-item {
+      align-items: flex-start;
+      padding: 14px 10px;
+      border-radius: 8px;
+      transition: background-color 0.15s var(--ease-standard);
+
+      &:hover {
+        background-color: #f8f9fa;
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.05);
+        }
+      }
+    }
+
+    // -> Result separators are hairlines, lighter than the section's
+    &.w-list--separator > .w-item + .w-item,
+    > .w-item + .w-item {
+      border-top: 1px solid #f1f3f5;
+
+      @at-root .body--dark & {
+        border-top-color: #323230;
+      }
+    }
+
+    .w-avatar {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.18) !important;
+        color: #74c0fc !important;
+      }
+    }
+
+    .w-item-label:first-child {
+      font-size: 15px;
+      font-weight: 600;
+    }
+  }
+
+  // -> Tags as the page's own tag tiles: grey, square-ish, no colour wash
+  &-itemtags > span {
+    border: 0;
+    border-radius: 6px;
+    background-color: #f1f3f5;
+    color: #495057;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1);
+      color: rgb(255 255 255 / 0.8);
+    }
+  }
+}
+
 body.body--dark {
   background-color: $dark-6;
 }

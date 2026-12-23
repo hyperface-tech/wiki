@@ -1,7 +1,14 @@
 <template>
-  <w-btn class="account-avbtn ml-4" flat round dense>
-    <w-icon v-if="!userStore.authenticated || !userStore.hasAvatar" name="la:user-circle" />
-    <w-avatar v-else size="32px"><img :src="`/_user/current/avatar`" /></w-avatar>
+  <!-- -> Docmost's: the account as a small round avatar, its initial where there is no picture -->
+  <w-btn class="account-avbtn header-icon-btn" flat round dense>
+    <w-avatar
+      v-if="!userStore.hasAvatar"
+      size="26px"
+      :color="avatarColorFor(userStore.id)"
+      text-color="white">
+      <span class="text-xs font-semibold">{{ initial }}</span>
+    </w-avatar>
+    <w-avatar v-else size="26px"><img :src="`/_user/current/avatar`" /></w-avatar>
     <w-menu class="translucent-menu" auto-close>
       <w-card flat style="width: 300px" :dark="false">
         <!--
@@ -58,11 +65,14 @@ import { useI18n } from 'vue-i18n'
 
 import { notify } from '@/composables/notify'
 import { apiErrorMessage } from '@/helpers/apiError'
+import { avatarColorFor } from '@/helpers/avatarColors'
 import { useUserStore } from '@/stores/user'
 
 // STORES
 
 const userStore = useUserStore()
+
+const initial = computed(() => (userStore.name || '?').trim().charAt(0).toUpperCase())
 
 // I18N
 

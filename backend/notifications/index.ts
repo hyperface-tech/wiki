@@ -1,3 +1,4 @@
+import { commentLinked } from './categories/commentLinked.ts'
 import { commentReply } from './categories/commentReply.ts'
 import { feedbackStatus } from './categories/feedbackStatus.ts'
 import { mention } from './categories/mention.ts'
@@ -30,6 +31,7 @@ export const NOTIFICATION_CATEGORIES = {
   watchedPage,
   watchedPageComment,
   commentReply,
+  commentLinked,
   mention,
   feedbackStatus,
   reviewRequested,

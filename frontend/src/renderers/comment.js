@@ -91,6 +91,83 @@ export function createProseMarkdown({ rel }) {
  */
 const md = createProseMarkdown({ rel: 'nofollow ugc noopener' })
 
+/** A link to a comment, as `CommentLinkPreviews` finds one; the id is the first group. */
+const COMMENT_LINK = /#comment-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
+
+const LINE_BREAKS = new Set(['softbreak', 'hardbreak'])
+
+/**
+ * Links to comments, in three ways.
+ *
+ * Every one is marked (`comment-link`, with the comment's id), which is what the hover preview
+ * (`CommentLinkHover.vue`) looks for. Where a card under the message shows it (`env.cardLinks`), a
+ * pasted link on a line of its own is left out: the card says who wrote what, and the address above it
+ * says nothing. A pasted link inside a sentence is kept but drawn as `env.linkLabel` rather than the
+ * whole address. A link given text of its own is left as written, as is one to the message itself,
+ * which gets no card.
+ */
+md.core.ruler.push('comment_links', (state) => {
+  for (const token of state.tokens) {
+    for (const kid of token.type === 'inline' ? (token.children ?? []) : []) {
+      const id = kid.type === 'link_open' ? kid.attrGet('href')?.match(COMMENT_LINK)?.[1] : null
+      if (id) {
+        kid.attrJoin('class', 'comment-link')
+        kid.attrSet('data-comment-id', id.toLowerCase())
+      }
+    }
+  }
+  if (!state.env?.cardLinks) {
+    return
+  }
+  for (const [index, token] of state.tokens.entries()) {
+    if (token.type !== 'inline' || !token.children) {
+      continue
+    }
+    const kids = token.children
+    const isRawCommentLink = (at) => {
+      const href = kids[at]?.type === 'link_open' ? kids[at].attrGet('href') : null
+      const id = href?.match(COMMENT_LINK)?.[1]
+      return (
+        Boolean(id) &&
+        id !== state.env.selfId &&
+        kids[at + 1]?.type === 'text' &&
+        kids[at + 1].content === href &&
+        kids[at + 2]?.type === 'link_close'
+      )
+    }
+    const kept = []
+    for (let at = 0; at < kids.length; at++) {
+      const before = kept.at(-1)
+      const after = kids[at + 3]
+      if (
+        isRawCommentLink(at) &&
+        (!before || LINE_BREAKS.has(before.type)) &&
+        (!after || LINE_BREAKS.has(after.type))
+      ) {
+        // -> The line goes with it: the break before, or else the one after
+        if (before) {
+          kept.pop()
+        } else if (after) {
+          at++
+        }
+        at += 2
+        continue
+      }
+      if (isRawCommentLink(at) && state.env.linkLabel) {
+        kids[at + 1].content = state.env.linkLabel
+        kids[at].attrJoin('class', 'is-short')
+      }
+      kept.push(kids[at])
+    }
+    token.children = kept
+    // -> A paragraph that was nothing but such links is not drawn at all
+    if (kept.length < 1 && state.tokens[index - 1]?.type === 'paragraph_open') {
+      state.tokens[index - 1].hidden = true
+      state.tokens[index + 1].hidden = true
+    }
+  }
+})
+
 /**
  * A mention as it is written in a comment: `@handle`.
  *
@@ -158,11 +235,20 @@ function replaceMentions(text, targets) {
  *   somebody, as the comments endpoint answered with them for this page. Absent, mentions are drawn
  *   as the plain text they were written as -- which is what the composer's preview does, since it has
  *   not asked the server about anything yet.
+ * @param {object} [options]
+ * @param {boolean} [options.cardLinks] Whether `CommentLinkPreviews` draws a card under this message,
+ *   which a pasted link to a comment is then left to
+ * @param {string} [options.selfId] The message's own id, whose link gets no card and so stays
+ * @param {string} [options.linkLabel] What a pasted comment link inside a sentence is drawn as
  * @returns {string} HTML, safe to hand to `v-html`: nothing in it came from the source unescaped
  */
-export function renderComment(source, mentions = []) {
+export function renderComment(
+  source,
+  mentions = [],
+  { cardLinks = false, selfId = '', linkLabel = '' } = {}
+) {
   const targets = new Map(mentions.map((m) => [m.handle.toLowerCase(), m]))
-  return linkMentions(md.render(source ?? ''), targets)
+  return linkMentions(md.render(source ?? '', { cardLinks, selfId, linkLabel }), targets)
 }
 
 export default renderComment

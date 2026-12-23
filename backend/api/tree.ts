@@ -475,7 +475,7 @@ async function routes(app: FastifyInstance) {
       schema: {
         summary: 'Browse the tree as a reader',
         description:
-          "Lists one folder for the sidebar's browse menu: the pages a reader may open and the folders holding some, with assets, hidden pages and dead-end folders left out.\n\nA page and a folder can share a path — `/foo/bar` alongside the folder of pages under it — and such a pair comes back as a single entry with both `isPage` and `isFolder` set, since a reader sees one name with two ways in.\n\nReadable without a session, because a wiki is browsed by people who are not logged in — an anonymous request sees only published pages with no password on them, which is exactly what the page view itself would serve them. Requires the site's `browse` or `listFolderChildren` feature to be on.",
+          "Lists one folder for the sidebar's browse menu: the pages a reader may open and the folders holding some, with assets, hidden pages and dead-end folders left out. A caller holding `manage:pages` on the listed folder also gets the folders that hold no page yet.\n\nA page and a folder can share a path — `/foo/bar` alongside the folder of pages under it — and such a pair comes back as a single entry with both `isPage` and `isFolder` set, since a reader sees one name with two ways in.\n\nReadable without a session, because a wiki is browsed by people who are not logged in — an anonymous request sees only published pages with no password on them, which is exactly what the page view itself would serve them. Requires the site's `browse` or `listFolderChildren` feature to be on.",
         tags: ['Tree'],
         params: siteIdParam,
         querystring: {
@@ -537,11 +537,21 @@ async function routes(app: FastifyInstance) {
       if (!features?.browse && !features?.listFolderChildren) {
         return reply.forbidden('Browsing is disabled on this site.')
       }
+      const actor = WIKI.models.groups.actorForRequest(req)
+      const locale = req.query.locale || defaultLocale(req.params.siteId)
       const level = await WIKI.models.tree.browse({
         siteId: req.params.siteId,
         path: req.query.path,
-        locale: req.query.locale || defaultLocale(req.params.siteId),
-        unpublished: unpublishedFor(req)
+        locale,
+        unpublished: unpublishedFor(req),
+        // -> A folder nobody has put a page in yet is a dead end for a reader, but not for whoever
+        //    manages this one: it is where they are about to put something
+        includeEmpty: WIKI.models.groups.checkAccess(actor, 'manage:pages', {
+          siteId: req.params.siteId,
+          path: req.query.path ?? '',
+          locale,
+          tags: []
+        })
       })
       if (!level) {
         return reply.notFound('This folder does not exist.')
@@ -554,18 +564,94 @@ async function routes(app: FastifyInstance) {
         With the locale being listed and the row's own tags, both of which a rule may be written
         against — a row that is only a folder carries no tags, so a tag rule never hides one.
       */
-      const actor = WIKI.models.groups.actorForRequest(req)
       return {
         ...level,
         items: level.items.filter((item) =>
           WIKI.models.groups.checkAccess(actor, 'read:pages', {
             siteId: req.params.siteId,
             path: item.path,
-            locale: req.query.locale || defaultLocale(req.params.siteId),
+            locale,
             tags: item.tags
           })
         )
       }
+    }
+  )
+
+  /**
+   * REORDER A FOLDER
+   */
+  app.put<{
+    Params: { siteId: string }
+    Body: { path?: string; locale?: string; fileNames: string[] }
+  }>(
+    '/sites/:siteId/tree/order',
+    {
+      config: {
+        scope: 'pages'
+      },
+      /*
+        No route-level `permissions`: that hook reads the group-wide list, and page permissions come
+        from a group's RULES. `manage:pages` is checked on every entry being placed, as a move would.
+      */
+      schema: {
+        summary: "Order a folder's entries",
+        description:
+          "Places a folder's entries in the order given, which is the order the sidebar's tree lists them in. Named by file name, since a page and the folder at its path are one entry there. Entries not named keep their place.",
+        tags: ['Tree'],
+        params: siteIdParam,
+        body: {
+          type: 'object',
+          required: ['fileNames'],
+          properties: {
+            path: {
+              type: 'string',
+              maxLength: 2048,
+              description: 'Slash-separated path of the folder. The site root when absent.'
+            },
+            locale: {
+              type: 'string',
+              maxLength: 10,
+              description: "The site's primary locale when absent."
+            },
+            fileNames: {
+              type: 'array',
+              maxItems: 1000,
+              items: { type: 'string', maxLength: 255 },
+              description: 'The entries, first to last.'
+            }
+          }
+        },
+        response: {
+          200: {
+            description: 'Folder ordered',
+            type: 'object',
+            properties: {
+              ok: { type: 'boolean' }
+            }
+          }
+        }
+      }
+    },
+    async (req, reply) => {
+      if (!WIKI.sites[req.params.siteId]) {
+        return reply.notFound('This site does not exist.')
+      }
+      const path = req.body.path ?? ''
+      const locale = req.body.locale || defaultLocale(req.params.siteId)
+      for (const fileName of req.body.fileNames) {
+        if (!mayOnFolder(req, 'manage:pages', path ? `${path}/${fileName}` : fileName, locale)) {
+          return reply.forbidden('You are not allowed to reorder these pages.')
+        }
+      }
+      await WIKI.models.tree.reorder({
+        siteId: req.params.siteId,
+        locale,
+        path,
+        fileNames: req.body.fileNames
+      })
+      await audit(req, 'page', 'reorderPages', { siteId: req.params.siteId, locale, path })
+      return { ok: true }
     }
   )
 

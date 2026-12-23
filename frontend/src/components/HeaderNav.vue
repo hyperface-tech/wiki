@@ -5,15 +5,15 @@
               will not shrink below its content otherwise, and a long site title then pushed the search
               and actions buttons off the screen instead of truncating. The right-hand toolbar keeps
               its default `min-width: auto`, so it never shrinks below its buttons -->
-      <w-toolbar class="min-w-0" style="height: 64px">
+      <w-toolbar class="min-w-0" style="height: 44px">
         <!-- -> `to` still does the navigating, so the logo stays a real link -- middle click, open in
                 a new tab, the address in the status bar. The handler is only what a navigation cannot
                 do on its own; see `leaveEditorForHome` -->
         <w-btn class="shrink-0" dense flat :to="homePath" @click="leaveEditorForHome">
-          <w-avatar v-if="siteStore.logoText" size="34px" square>
+          <w-avatar v-if="siteStore.logoText" size="26px" square>
             <img :src="`/_site/current/logo`" />
           </w-avatar>
-          <img v-else :src="`/_site/current/logo`" style="height: 34px" />
+          <img v-else :src="`/_site/current/logo`" style="height: 26px" />
         </w-btn>
         <div v-if="siteStore.logoText" class="site-title text-h6 ml-2 min-w-0 flex-1 truncate">
           {{ siteStore.title }}
@@ -22,7 +22,7 @@
       <!-- -> Inline between the title and the actions only where there is room for all three; on a
               phone the field gets a row of its own at the bottom of this header instead -->
       <header-search v-if="!isSearchCollapsed" />
-      <w-toolbar style="height: 64px">
+      <w-toolbar style="height: 44px">
         <w-space />
         <transition name="syncing">
           <w-spinner v-show="commonStore.routerLoading" size="20px" class="text-accent" />
@@ -34,12 +34,10 @@
         -->
         <w-btn
           v-if="isSearchCollapsed && siteStore.features.search"
-          class="ml-4"
+          class="header-icon-btn"
           flat
-          round
           dense
-          :icon="searchRowIsOpen ? `la:times` : `la:search`"
-          color="white"
+          :icon="searchRowIsOpen ? `tabler:x` : `tabler:search`"
           :aria-label="searchRowIsOpen ? t(`common.actions.close`) : t(`common.header.search`)"
           :aria-expanded="searchRowIsOpen"
           @click="toggleSearchRow" />
@@ -51,12 +49,10 @@
         <template v-else>
           <w-btn
             v-if="canCreate"
-            class="ml-4"
+            class="header-icon-btn"
             flat
-            round
             dense
-            icon="la:plus-circle"
-            color="blue-4"
+            icon="tabler:plus"
             :aria-label="t(`common.header.create`)">
             <w-tooltip>{{ t('common.header.create') }}</w-tooltip>
             <new-menu offer-live-note />
@@ -64,24 +60,29 @@
           <!-- -> Shown to everyone: Tags and the Glossary are for readers, and the menu holds back its
                   File Manager row by itself; see `HeaderLibraryMenu` -->
           <w-btn
-            class="ml-4"
+            class="header-icon-btn"
             flat
-            round
             dense
-            icon="mdi:museum-outline"
-            color="positive"
+            icon="tabler:books"
             :aria-label="t(`common.header.library`)">
             <w-tooltip>{{ t('common.header.library') }}</w-tooltip>
             <header-library-menu />
           </w-btn>
           <w-btn
-            v-if="userStore.authenticated"
-            class="ml-4"
+            class="header-icon-btn"
             flat
-            round
             dense
-            icon="mdi:inbox-full"
-            color="amber"
+            :icon="appearance.isDark ? `tabler:sun` : `tabler:moon`"
+            :aria-label="appearanceLabel"
+            @click="appearance.toggle">
+            <w-tooltip>{{ appearanceLabel }}</w-tooltip>
+          </w-btn>
+          <w-btn
+            v-if="userStore.authenticated"
+            class="header-icon-btn"
+            flat
+            dense
+            icon="tabler:bell"
             to="/_inbox"
             :aria-label="inboxLabel">
             <!-- -> The unread count, which `boot/notifications.js` keeps current -->
@@ -95,12 +96,10 @@
           </w-btn>
           <w-btn
             v-if="userStore.can(`access:admin`)"
-            class="ml-4"
+            class="header-icon-btn"
             flat
-            round
             dense
-            icon="la:tools"
-            color="pink"
+            icon="tabler:settings"
             to="/_admin"
             :aria-label="t(`common.header.admin`)">
             <w-tooltip>{{ t('common.header.admin') }}</w-tooltip>
@@ -146,6 +145,7 @@ import { useI18n } from 'vue-i18n'
 
 import { holdChromeWhile } from '@/composables/collapsingChrome'
 import { confirmDiscardUnsaved } from '@/composables/editorBuffer'
+import { useAppearanceToggle } from '@/composables/appearance'
 import { useMinWidth } from '@/composables/screen'
 import { splitLocalePath } from '@/helpers/pagePaths'
 
@@ -172,6 +172,10 @@ import HeaderSearch from '@/components/HeaderSearch.vue'
 
 // STORES
 
+const appearance = useAppearanceToggle()
+const appearanceLabel = computed(() =>
+  appearance.isDark ? t('common.header.lightTheme') : t('common.header.darkTheme')
+)
 const commonStore = useCommonStore()
 const editorStore = useEditorStore()
 const liveNoteStore = useLiveNoteStore()
