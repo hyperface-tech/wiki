@@ -11,7 +11,7 @@
           autofocus
           :placeholder="t('common.header.search')"
           :aria-label="t('common.header.search')"
-          @keydown.enter="openFullSearch">
+          @keydown="onKeydown">
           <template #prepend>
             <w-circular-progress
               v-if="isSearching"
@@ -156,28 +156,45 @@
           </i18n-t>
           <span v-else>{{ t('search.noResultsFilters') }}</span>
         </div>
-        <w-list v-else separator>
-          <w-item
-            v-for="item of state.results"
-            :key="`${item.locale}:${item.id}`"
-            clickable
-            :to="pageUrl(item)"
-            @click="onDialogCancel">
-            <w-item-section avatar top>
-              <w-avatar :color="pageIconColorToken(item.iconColor)" text-color="white" rounded>
-                <w-icon :name="item.icon || defaultPageIcon" size="20px" />
-              </w-avatar>
-            </w-item-section>
-            <w-item-section>
-              <w-item-label>{{ item.title }}</w-item-label>
-              <w-item-label v-if="item.description" caption>{{ item.description }}</w-item-label>
-              <w-item-label class="text-grey" caption>{{ pageUrl(item) }}</w-item-label>
-              <w-item-label class="text-highlight" v-if="item.highlight" caption>
-                <span v-html="item.highlight" />
-              </w-item-label>
-            </w-item-section>
-          </w-item>
-        </w-list>
+        <div v-else class="search-dialog-group">{{ t('search.groupPages') }}</div>
+        <ul v-if="state.results.length > 0" class="search-dialog-results" role="listbox">
+          <li v-for="(item, idx) of state.results" :key="`${item.locale}:${item.id}`" role="none">
+            <router-link
+              :id="`search-dialog-result-${idx}`"
+              class="search-dialog-result"
+              :class="{ 'is-active': idx === state.activeIndex }"
+              :to="pageUrl(item)"
+              role="option"
+              :aria-selected="idx === state.activeIndex"
+              @mouseenter="state.activeIndex = idx"
+              @click="onDialogCancel">
+              <span class="search-dialog-result-icon">
+                <w-icon :name="item.icon || defaultPageIcon" />
+              </span>
+              <span class="search-dialog-result-body">
+                <span class="search-dialog-result-title">{{ item.title }}</span>
+                <span class="search-dialog-result-meta">
+                  <template v-for="(crumb, ci) of crumbsOf(item)" :key="ci">
+                    <w-icon
+                      v-if="ci > 0"
+                      class="search-dialog-result-sep"
+                      name="mdi:chevron-right" />
+                    <span>{{ crumb }}</span>
+                  </template>
+                  <span class="search-dialog-result-dot" aria-hidden="true">·</span>
+                  <span>{{ humanizeDate(item.updatedAt) }}</span>
+                </span>
+                <span
+                  v-if="item.highlight"
+                  class="search-dialog-result-snippet"
+                  v-html="item.highlight" />
+                <span v-else-if="item.description" class="search-dialog-result-snippet">{{
+                  item.description
+                }}</span>
+              </span>
+            </router-link>
+          </li>
+        </ul>
       </div>
 
       <w-separator />
@@ -212,6 +229,7 @@ import { debounce } from 'es-toolkit/function'
 import { dialogComponentEmits, useDialogComponent } from '@/composables/dialog'
 import { notify } from '@/composables/notify'
 import { useSiteStore } from '@/stores/site'
+import { useUserStore } from '@/stores/user'
 import { DEFAULT_PAGE_ICON } from '@/stores/page'
 import { apiErrorMessage } from '@/helpers/apiError'
 import { pageIconColorToken } from '@/helpers/pageIconColors'
@@ -237,6 +255,7 @@ const { dialogVisible, onDialogHide, onDialogCancel } = useDialogComponent()
 const { t } = useI18n()
 const router = useRouter()
 const siteStore = useSiteStore()
+const userStore = useUserStore()
 
 const defaultPageIcon = DEFAULT_PAGE_ICON
 
@@ -277,6 +296,8 @@ const state = reactive({
   filtersOpen: false,
   results: [],
   total: 0,
+  /** The result the keyboard is on, or -1 for none. */
+  activeIndex: -1,
   loading: 0,
   /** A change has been made and its search is waiting out the debounce, so the reader sees it coming. */
   pending: false
@@ -371,6 +392,7 @@ const runSearch = debounce(async () => {
       }
     }).json()
     state.results = resp?.results ?? []
+    state.activeIndex = -1
     state.total = resp?.totalHits ?? 0
   } catch (err) {
     if (err?.name !== 'AbortError') {
@@ -412,6 +434,40 @@ onBeforeUnmount(() => {
 
 function pageUrl(item) {
   return `${siteStore.localeUrlPrefix(item.locale)}/${item.path}`
+}
+
+/** Arrows move through the results and Enter opens the one on, or the full search when none is. */
+function onKeydown(ev) {
+  const count = state.results.length
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    if (count < 1) {
+      return
+    }
+    ev.preventDefault()
+    const step = ev.key === 'ArrowDown' ? 1 : -1
+    state.activeIndex = (state.activeIndex + step + count) % count
+    document.getElementById(`search-dialog-result-${state.activeIndex}`)?.scrollIntoView({
+      block: 'nearest'
+    })
+  } else if (ev.key === 'Enter') {
+    const item = state.results[state.activeIndex]
+    if (item) {
+      onDialogCancel()
+      router.push(pageUrl(item))
+    } else {
+      openFullSearch()
+    }
+  }
+}
+
+/** The folders above a page, as a trail: `engineering/api/overview` is `engineering › api`. */
+function crumbsOf(item) {
+  const folders = item.path.split('/').slice(0, -1)
+  return folders.length > 0 ? folders : [t('search.groupPages')]
+}
+
+function humanizeDate(value) {
+  return userStore.formatDateTime(t, value)
 }
 
 function toggleFilters() {
@@ -681,51 +737,128 @@ function openFullSearch() {
     padding-top: 12px;
   }
 
-  .search-dialog-list {
-    .w-list {
-      padding: 6px;
-    }
+  .search-dialog-results {
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+  }
 
-    .w-item {
-      align-items: flex-start;
-      padding: 10px;
-      border-radius: 8px;
-      transition: background-color 0.15s var(--ease-standard);
+  /*
+    Compact, as Docmost's search is: a plain icon, the title and its address on one line, and a
+    two-line excerpt under it. Selected -- by the pointer or the keyboard -- is a blue wash.
+  */
+  .search-dialog-group {
+    padding: 10px 16px 2px;
+    color: #868e96;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
 
-      &:hover {
-        background-color: #f8f9fa;
+  /*
+    As Confluence's search lists a page: a blue page tile, the title on its own line, then where it
+    sits and when it last changed in grey, and the matching excerpt with the hit in bold.
+  */
+  .search-dialog-result {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 9px 10px;
+    border-radius: 4px;
+    color: inherit;
+    text-decoration: none;
 
-        @at-root .body--dark & {
-          background-color: rgb(255 255 255 / 0.05);
-        }
-      }
-    }
-
-    .w-list--separator > .w-item + .w-item {
-      border-top: 1px solid #f1f3f5;
+    &:hover,
+    &.is-active {
+      background-color: #f1f3f5;
 
       @at-root .body--dark & {
-        border-top-color: #323230;
+        background-color: rgb(255 255 255 / 0.07);
       }
     }
+  }
 
-    .w-avatar {
-      background-color: #e7f5ff !important;
-      color: #1971c2 !important;
+  .search-dialog-result-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-top: 1px;
+    border-radius: 4px;
+    background: #1971c2;
+    color: #fff;
+    font-size: 16px;
+  }
 
-      @at-root .body--dark & {
-        background-color: rgb(77 171 247 / 0.18) !important;
-        color: #74c0fc !important;
-      }
+  .search-dialog-result-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .search-dialog-result-title {
+    overflow: hidden;
+    color: #1971c2;
+    font-size: 14px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    @at-root .body--dark & {
+      color: #74c0fc;
+    }
+  }
+
+  .search-dialog-result-meta {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    overflow: hidden;
+    color: #868e96;
+    font-size: 12px;
+    white-space: nowrap;
+
+    > span:not(.search-dialog-result-dot) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .search-dialog-result-sep {
+    flex: none;
+    font-size: 14px;
+  }
+
+  .search-dialog-result-dot {
+    margin-inline: 4px;
+  }
+
+  .search-dialog-result-snippet {
+    display: -webkit-box;
+    overflow: hidden;
+    color: #495057;
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.7);
     }
 
-    .w-item-label:first-child {
-      font-size: 15px;
-      font-weight: 600;
-    }
-
-    .text-highlight {
-      font-size: 13px;
+    b,
+    strong,
+    mark,
+    .highlight {
+      background: none;
+      color: inherit;
+      font-weight: 700;
     }
   }
 }
