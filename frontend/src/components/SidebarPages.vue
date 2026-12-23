@@ -63,6 +63,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { dialog } from '@/composables/dialog'
+import SearchDialog from '@/components/SearchDialog.vue'
 import { notify } from '@/composables/notify'
 import { copyToClipboard } from '@/helpers/clipboard'
 
@@ -387,7 +388,7 @@ async function revealCurrent() {
 }
 
 function openSearch() {
-  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+  dialog({ component: SearchDialog })
 }
 
 // -> A new site or locale is a new tree
