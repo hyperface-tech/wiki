@@ -1785,6 +1785,9 @@ $bar-gradient-dark: linear-gradient(to bottom, $bar-gradient-top-dark, $bar-bg-d
 .layout-tags {
   .w-page {
     background: none !important;
+    width: 100%;
+    max-width: 960px;
+    margin-inline: auto;
   }
 
   &-match,

@@ -15,9 +15,14 @@
           </w-avatar>
           <img v-else :src="`/_site/current/logo`" style="height: 26px" />
         </w-btn>
-        <div v-if="siteStore.logoText" class="site-title text-h6 ml-2 min-w-0 flex-1 truncate">
+        <!-- -> A link home as the logo is, with the same hand-off for the editor -->
+        <router-link
+          v-if="siteStore.logoText"
+          :to="homePath"
+          class="site-title text-h6 ml-2 min-w-0 flex-1 truncate text-inherit no-underline"
+          @click="leaveEditorForHome">
           {{ siteStore.title }}
-        </div>
+        </router-link>
       </w-toolbar>
       <!-- -> Inline between the title and the actions only where there is room for all three; on a
               phone the field gets a row of its own at the bottom of this header instead -->

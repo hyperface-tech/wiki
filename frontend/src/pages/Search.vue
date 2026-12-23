@@ -1060,7 +1060,9 @@ $card-gutter-max: 1199.98px;
 
   .w-page {
     flex: 1 1 auto;
-    max-width: none;
+    width: 100%;
+    max-width: 960px;
+    margin-inline: auto;
     padding: 20px 32px 32px;
     border-left: 0 !important;
 
