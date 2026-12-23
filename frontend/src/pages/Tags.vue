@@ -234,30 +234,31 @@
               :key="item.id"
               class="layout-tags-result"
               :to="pageUrl(item)">
-              <div class="layout-tags-result-head">
-                <w-avatar color="primary" text-color="white" rounded>
-                  <w-icon :name="item.icon || defaultPageIcon" size="24px" />
-                </w-avatar>
-                <div class="min-w-0">
-                  <div class="layout-tags-result-title">{{ item.title }}</div>
-                  <div class="layout-tags-result-path">{{ pageUrl(item) }}</div>
+              <w-avatar color="primary" text-color="white" rounded>
+                <w-icon :name="item.icon || defaultPageIcon" size="24px" />
+              </w-avatar>
+              <div class="layout-tags-result-main">
+                <div class="layout-tags-result-title">
+                  {{ item.title }}
+                  <!--
+                    Which language this hit is in, on a site that has more than one. The results cover
+                    every locale, so without it two pages sharing a path read as duplicates. Hidden on
+                    single-locale wikis, where every row would carry the same badge.
+                  -->
+                  <span v-if="hasMultipleLocales" class="layout-tags-result-locale">{{
+                    siteStore.localeAlias(item.locale)
+                  }}</span>
                 </div>
-                <!--
-                  Which language this hit is in, on a site that has more than one. The results cover
-                  every locale, so without it two pages sharing a path read as duplicates -- the URL
-                  below carries the prefix, but a card is scanned by its title first. Hidden on the
-                  single-locale wikis that are most of them, where every card would carry the same
-                  badge and say nothing.
-                -->
-                <span v-if="hasMultipleLocales" class="layout-tags-result-locale">{{
-                  siteStore.localeAlias(item.locale)
-                }}</span>
+                <div class="layout-tags-result-desc" v-if="item.description">
+                  {{ item.description }}
+                </div>
+                <div class="layout-tags-result-path">{{ pageUrl(item) }}</div>
               </div>
-              <div class="layout-tags-result-desc" v-if="item.description">
-                {{ item.description }}
-              </div>
-              <div class="layout-tags-result-date">
-                {{ t('tags.pageLastUpdated', { date: humanizeDate(item.updatedAt) }) }}
+              <div class="layout-tags-result-side">
+                <div class="layout-tags-result-date">{{ humanizeDate(item.updatedAt) }}</div>
+                <div v-if="item.tags?.length" class="layout-tags-itemtags">
+                  <span v-for="tag of item.tags" :key="`tag-` + tag">{{ tag }}</span>
+                </div>
               </div>
             </router-link>
           </div>
@@ -1955,6 +1956,123 @@ $bar-gradient-dark: linear-gradient(to bottom, $bar-gradient-top-dark, $bar-bg-d
 
   &-letter {
     font-size: 12px;
+  }
+}
+
+/*
+  A matching page drawn as the search page draws one: the tile, the title over its excerpt and address, and
+  the date over the page's tags at the far side.
+*/
+.layout-tags {
+  &-result {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  &-result-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &-result-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  &-result-desc,
+  &-result-path {
+    overflow-wrap: anywhere;
+    color: #868e96;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  &-result-desc {
+    @at-root .body--light & {
+      color: #495057;
+    }
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.7);
+    }
+  }
+
+  &-result-side {
+    flex: none;
+    max-width: 40%;
+    text-align: end;
+  }
+
+  &-result-date {
+    color: #868e96;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  &-itemtags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 6px;
+
+    > span {
+      padding: 1px 8px;
+      border-radius: 6px;
+      background-color: #f1f3f5;
+      color: #495057;
+      font-size: 12px;
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.1);
+        color: rgb(255 255 255 / 0.8);
+      }
+    }
+  }
+
+  @media (max-width: $breakpoint-xs-max) {
+    &-result {
+      flex-wrap: wrap;
+    }
+
+    &-result-side {
+      max-width: none;
+      width: 100%;
+      text-align: start;
+    }
+
+    &-itemtags {
+      justify-content: flex-start;
+    }
+  }
+}
+
+/* No card edge on a row, and the clear-selection button as quiet as the segments beside it */
+.layout-tags {
+  &-result {
+    border: 0 !important;
+  }
+
+  &-match > .w-btn {
+    min-height: 32px !important;
+    min-width: 32px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px !important;
+    background: none !important;
+    box-shadow: none !important;
+    color: inherit !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.12) !important;
+    }
   }
 }
 
