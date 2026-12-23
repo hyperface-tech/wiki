@@ -897,7 +897,8 @@ $toc-overlay-max: 749.98px;
   so 804px of text.
 */
 .page-bar {
-  height: 44px;
+  min-height: 44px;
+  padding-block: 4px;
   flex-shrink: 0;
   font-size: 14px;
 
