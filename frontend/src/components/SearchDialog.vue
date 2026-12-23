@@ -12,7 +12,15 @@
           :placeholder="t('common.header.search')"
           :aria-label="t('common.header.search')"
           @keydown.enter="openFullSearch">
-          <template #prepend><w-icon name="tabler:search" /></template>
+          <template #prepend>
+            <w-circular-progress
+              v-if="isSearching"
+              indeterminate
+              rounded
+              color="primary"
+              size="18px" />
+            <w-icon v-else name="tabler:search" />
+          </template>
         </w-input>
         <w-btn
           class="search-dialog-filterbtn"
@@ -121,14 +129,28 @@
         </div>
       </div>
 
-      <w-separator />
+      <div
+        class="search-dialog-progress"
+        :class="{ 'is-active': isSearching }"
+        aria-hidden="true" />
 
-      <div class="search-dialog-list relative">
-        <w-inner-loading :showing="state.loading > 0" />
-        <div v-if="!hasCriteria" class="search-dialog-empty">
+      <div
+        class="search-dialog-list relative"
+        :class="{ 'is-searching': isSearching }"
+        :aria-busy="isSearching">
+        <div v-if="state.results.length < 1 && isSearching" class="search-dialog-skeleton">
+          <div v-for="n of 3" :key="n" class="search-dialog-skeleton-row">
+            <span class="search-dialog-skeleton-tile" />
+            <span class="search-dialog-skeleton-lines">
+              <span />
+              <span />
+            </span>
+          </div>
+        </div>
+        <div v-else-if="!hasCriteria" class="search-dialog-empty">
           <em>{{ t('search.dialogEmpty') }}</em>
         </div>
-        <div v-else-if="state.results.length < 1 && state.loading < 1" class="search-dialog-empty">
+        <div v-else-if="state.results.length < 1" class="search-dialog-empty">
           <i18n-t v-if="state.query" keypath="search.noResults" tag="span">
             <strong>{{ state.query }}</strong>
           </i18n-t>
@@ -161,7 +183,7 @@
       <w-separator />
       <div class="search-dialog-foot">
         <i18n-t
-          v-if="hasCriteria && state.loading < 1"
+          v-if="hasCriteria && !isSearching"
           class="text-caption"
           keypath="search.totalResults"
           tag="span"
@@ -255,8 +277,12 @@ const state = reactive({
   filtersOpen: false,
   results: [],
   total: 0,
-  loading: 0
+  loading: 0,
+  /** A change has been made and its search is waiting out the debounce, so the reader sees it coming. */
+  pending: false
 })
+
+const isSearching = computed(() => state.pending || state.loading > 0)
 
 const hasMultipleLocales = computed(() => siteStore.locales.active.length > 1)
 
@@ -320,6 +346,7 @@ let abort = null
 
 const runSearch = debounce(async () => {
   abort?.abort()
+  state.pending = false
   if (!hasCriteria.value) {
     state.results = []
     state.total = 0
@@ -371,6 +398,7 @@ watch(
   () => [state.query, state.filters],
   () => {
     persist()
+    state.pending = hasCriteria.value
     runSearch()
   },
   { deep: true, immediate: true }
@@ -378,6 +406,7 @@ watch(
 
 onBeforeUnmount(() => {
   runSearch.cancel()
+  state.pending = false
   abort?.abort()
 })
 
@@ -466,6 +495,112 @@ function openFullSearch() {
 .search-dialog-filteractions {
   display: flex;
   align-items: center;
+}
+
+/* A thin bar under the filters that sweeps while a search is pending or running, and rests as a hairline. */
+.search-dialog-progress {
+  position: relative;
+  flex: none;
+  height: 2px;
+  overflow: hidden;
+
+  @at-root .body--light & {
+    background-color: #e9ecef;
+  }
+  @at-root .body--dark & {
+    background-color: #3a3a37;
+  }
+
+  &.is-active::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: var(--color-primary, #228be6);
+    animation: search-dialog-sweep 1s var(--ease-standard, ease-in-out) infinite;
+  }
+}
+
+@keyframes search-dialog-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.search-dialog-list {
+  transition: opacity 0.15s;
+
+  &.is-searching {
+    opacity: 0.6;
+  }
+}
+
+.search-dialog-skeleton {
+  padding: 6px 16px;
+}
+
+.search-dialog-skeleton-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.search-dialog-skeleton-tile,
+.search-dialog-skeleton-lines span {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgb(128 128 128 / 0.12) 25%,
+    rgb(128 128 128 / 0.24) 50%,
+    rgb(128 128 128 / 0.12) 75%
+  );
+  background-size: 200% 100%;
+  animation: search-dialog-shimmer 1.2s linear infinite;
+}
+
+.search-dialog-skeleton-tile {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.search-dialog-skeleton-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+
+  span:first-child {
+    width: 45%;
+    height: 12px;
+  }
+
+  span:last-child {
+    width: 80%;
+    height: 10px;
+  }
+}
+
+@keyframes search-dialog-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-dialog-progress.is-active::after,
+  .search-dialog-skeleton-tile,
+  .search-dialog-skeleton-lines span {
+    animation-duration: 3s;
+  }
 }
 
 .search-dialog-list {
