@@ -42,16 +42,30 @@
       <!-- -> A folder that is not also a page only opens; one that is both opens AND is a link -->
       <router-link v-else-if="item.isPage" class="sidebar-pages-label" :to="href" draggable="false">
         <w-icon :name="item.icon || `tabler:file-description`" size="16px" />
-        <span class="truncate">{{ item.title || item.fileName }}</span>
+        <span class="truncate" data-tooltip-anchor>
+          {{ label }}
+          <w-tooltip anchor="bottom left" self="top left" :offset="[0, 6]" :delay="400">{{
+            label
+          }}</w-tooltip>
+        </span>
         <!-- -> Only once a page has got somewhere: a draft is every page's starting point -->
-        <span v-if="statusBadge" class="sidebar-pages-status" :class="`is-${item.status}`">
+        <span
+          v-if="statusBadge"
+          class="sidebar-pages-status"
+          :class="`is-${item.status}`"
+          role="img"
+          :aria-label="t(statusBadge.label)">
           <w-icon :name="statusBadge.icon" size="14px" />
-          <w-tooltip>{{ t(statusBadge.label) }}</w-tooltip>
         </span>
       </router-link>
       <button v-else type="button" class="sidebar-pages-label" @click="emit('toggle', item.path)">
         <w-icon :name="isOpen ? `tabler:folder-open` : `tabler:folder`" size="16px" />
-        <span class="truncate">{{ item.title || item.fileName }}</span>
+        <span class="truncate" data-tooltip-anchor>
+          {{ label }}
+          <w-tooltip anchor="bottom left" self="top left" :offset="[0, 6]" :delay="400">{{
+            label
+          }}</w-tooltip>
+        </span>
       </button>
       <button
         v-if="!renaming && (item.isPage || tree.canManage || tree.canDelete)"

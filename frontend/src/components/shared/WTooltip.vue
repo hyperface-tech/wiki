@@ -11,7 +11,7 @@
         v-if="shown"
         ref="floatEl"
         role="tooltip"
-        class="w-tooltip pointer-events-none fixed z-[7000] max-w-xs rounded bg-black/85 px-2 py-1 text-xs text-white shadow-menu"
+        class="w-tooltip pointer-events-none fixed z-[7000] max-w-xs rounded bg-black/85 px-2 py-1 text-xs text-white shadow-menu dark:bg-[#3a3a37] dark:ring-1 dark:ring-white/10"
         :style="floatStyle">
         <slot />
       </div>
