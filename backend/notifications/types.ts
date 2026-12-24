@@ -81,6 +81,8 @@ export interface NotificationEventData {
   excerpt?: string
   /** `comment:*`: the handles written in it, lowercased. On an edit, only the ones that are new. */
   mentionHandles?: string[]
+  /** `comment:*`: who wrote the comments it links to. On an edit, only for the links that are new. */
+  linkedAuthorIds?: string[]
   /** `submission:new` */
   submissionId?: string
   /** `feedback:status`: where the idea was, and where it is now. */

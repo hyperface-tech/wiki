@@ -169,6 +169,7 @@
               single-locale wikis that are most of them, where it could only ever say `All locales`.
             -->
             <w-select
+              menu-class="search-results-menu"
               v-if="hasMultipleLocales"
               class="layout-tags-locale"
               dense
@@ -184,6 +185,7 @@
             <div class="layout-tags-orderby">
               <span class="text-caption whitespace-nowrap">{{ t('tags.orderBy') }}</span>
               <w-select
+                menu-class="search-results-menu"
                 dense
                 options-dense
                 hide-bottom-space
@@ -232,30 +234,31 @@
               :key="item.id"
               class="layout-tags-result"
               :to="pageUrl(item)">
-              <div class="layout-tags-result-head">
-                <w-avatar color="primary" text-color="white" rounded>
-                  <w-icon :name="item.icon || defaultPageIcon" size="24px" />
-                </w-avatar>
-                <div class="min-w-0">
-                  <div class="layout-tags-result-title">{{ item.title }}</div>
-                  <div class="layout-tags-result-path">{{ pageUrl(item) }}</div>
+              <w-avatar color="primary" text-color="white" rounded>
+                <w-icon :name="item.icon || defaultPageIcon" size="24px" />
+              </w-avatar>
+              <div class="layout-tags-result-main">
+                <div class="layout-tags-result-title">
+                  {{ item.title }}
+                  <!--
+                    Which language this hit is in, on a site that has more than one. The results cover
+                    every locale, so without it two pages sharing a path read as duplicates. Hidden on
+                    single-locale wikis, where every row would carry the same badge.
+                  -->
+                  <span v-if="hasMultipleLocales" class="layout-tags-result-locale">{{
+                    siteStore.localeAlias(item.locale)
+                  }}</span>
                 </div>
-                <!--
-                  Which language this hit is in, on a site that has more than one. The results cover
-                  every locale, so without it two pages sharing a path read as duplicates -- the URL
-                  below carries the prefix, but a card is scanned by its title first. Hidden on the
-                  single-locale wikis that are most of them, where every card would carry the same
-                  badge and say nothing.
-                -->
-                <span v-if="hasMultipleLocales" class="layout-tags-result-locale">{{
-                  siteStore.localeAlias(item.locale)
-                }}</span>
+                <div class="layout-tags-result-desc" v-if="item.description">
+                  {{ item.description }}
+                </div>
+                <div class="layout-tags-result-path">{{ pageUrl(item) }}</div>
               </div>
-              <div class="layout-tags-result-desc" v-if="item.description">
-                {{ item.description }}
-              </div>
-              <div class="layout-tags-result-date">
-                {{ t('tags.pageLastUpdated', { date: humanizeDate(item.updatedAt) }) }}
+              <div class="layout-tags-result-side">
+                <div class="layout-tags-result-date">{{ humanizeDate(item.updatedAt) }}</div>
+                <div v-if="item.tags?.length" class="layout-tags-itemtags">
+                  <span v-for="tag of item.tags" :key="`tag-` + tag">{{ tag }}</span>
+                </div>
               </div>
             </router-link>
           </div>
@@ -439,13 +442,13 @@ const matchOptions = computed(() => [
 const sortOptions = computed(() => [
   {
     value: 'alpha',
-    icon: 'mdi:sort-alphabetical-descending-variant',
+    icon: 'tabler:sort-ascending-letters',
     ariaLabel: t('tags.sortAlphabetical'),
     tooltip: t('tags.sortAlphabetical')
   },
   {
     value: 'popular',
-    icon: 'mdi:sort-numeric-descending-variant',
+    icon: 'tabler:sort-descending-numbers',
     ariaLabel: t('tags.sortPopularity'),
     tooltip: t('tags.sortPopularity')
   }
@@ -454,13 +457,15 @@ const sortOptions = computed(() => [
 const orderDirectionOptions = computed(() => [
   {
     value: 'asc',
-    icon: 'mdi:chevron-double-down',
-    ariaLabel: t('tags.orderDirectionAscending')
+    icon: 'tabler:arrow-up',
+    ariaLabel: t('tags.orderDirectionAscending'),
+    tooltip: t('tags.orderDirectionAscending')
   },
   {
     value: 'desc',
-    icon: 'mdi:chevron-double-up',
-    ariaLabel: t('tags.orderDirectionDescending')
+    icon: 'tabler:arrow-down',
+    ariaLabel: t('tags.orderDirectionDescending'),
+    tooltip: t('tags.orderDirectionDescending')
   }
 ])
 
@@ -1577,6 +1582,503 @@ $bar-gradient-dark: linear-gradient(to bottom, $bar-gradient-top-dark, $bar-bg-d
 .layout-tags .w-footer .site-footer {
   background-color: var(--color-dark-4);
   color: rgb(255 255 255 / 0.4);
+}
+
+/*
+  Flat, as the rest of the app now is, and as the search page above it: the page's own background rather
+  than a dark backdrop and a floating card, hairlines for rules, quiet tag rows, and the matching pages
+  as a plain list instead of a grid of cards. Declared last so it replaces what the card above set; the
+  narrow-screen rules only move things around and keep working.
+*/
+.layout-tags {
+  @at-root .body--light & {
+    background-color: #fff;
+  }
+  @at-root .body--dark & {
+    background-color: #262624;
+  }
+
+  &:before,
+  &:after {
+    display: none;
+  }
+
+  &-card {
+    margin: 0 auto;
+    width: 100%;
+    max-width: none;
+    min-height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+
+    @at-root .body--light & {
+      background-color: #fff;
+    }
+    @at-root .body--dark & {
+      background-color: #262624;
+    }
+  }
+
+  &-sd {
+    flex: 0 0 300px;
+    border-radius: 0;
+    padding: 16px 12px;
+
+    @at-root .body--light & {
+      background-color: #f8f9fa;
+      border-right: 1px solid #e9ecef;
+      box-shadow: none;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29;
+      border-right: 1px solid #3a3a37;
+      box-shadow: none;
+    }
+
+    .section-header {
+      padding: 8px 8px 6px;
+      border: 0;
+      background: none !important;
+      color: #868e96 !important;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+
+      @at-root .body--dark & {
+        color: rgb(255 255 255 / 0.5) !important;
+      }
+    }
+  }
+
+  // -> Sticky letter headings and the rows under them: hairline weight, a tint under the pointer
+  &-letter {
+    color: #868e96;
+    background: none !important;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.5);
+    }
+  }
+
+  &-tag {
+    border-radius: 6px;
+
+    &:hover {
+      background-color: rgb(0 0 0 / 0.05);
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.08);
+      }
+    }
+  }
+
+  &-count {
+    color: #868e96;
+  }
+
+  // -> Plain fields: a hairline and the surface colour, no relief
+  .w-field,
+  .w-input,
+  .w-select {
+    box-shadow: none !important;
+    border-radius: 6px;
+  }
+
+  .w-field,
+  .w-field * {
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+
+  .w-field * {
+    background-color: transparent !important;
+  }
+
+  .w-field {
+    border: 1px solid #dee2e6 !important;
+    background-color: #fff !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46 !important;
+      background-color: #262624 !important;
+    }
+  }
+
+  .w-page {
+    max-width: 980px;
+    padding: 24px 32px;
+    border-left: 0 !important;
+
+    .section-header {
+      align-items: baseline;
+      margin: 0 0 8px;
+      padding: 0 0 12px;
+      border-bottom: 1px solid #e9ecef;
+      background: none !important;
+      color: inherit !important;
+      font-size: 20px;
+      font-weight: 600;
+
+      @at-root .body--dark & {
+        border-bottom-color: #3a3a37;
+      }
+
+      .text-caption {
+        color: #868e96;
+        font-size: 13px;
+        font-weight: 400;
+      }
+    }
+  }
+
+  // -> The matching pages: one column of rows with hairlines between them, not a grid of cards
+  &-results {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+
+  &-result {
+    padding: 14px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none !important;
+    box-shadow: none !important;
+    transition: background-color 0.15s var(--ease-standard);
+
+    &:hover {
+      background-color: #f8f9fa !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.05) !important;
+      }
+    }
+
+    & + & {
+      border-top: 1px solid #f1f3f5;
+
+      @at-root .body--dark & {
+        border-top-color: #323230;
+      }
+    }
+
+    // -> The page icon as the sidebar draws it: the text colour on a quiet grey tile
+    .w-avatar {
+      background-color: #f1f3f5 !important;
+      color: inherit !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.1) !important;
+        color: inherit !important;
+      }
+    }
+
+    .w-item-label:first-child {
+      color: inherit !important;
+    }
+  }
+
+  &-result-title {
+    font-size: 15px;
+    font-weight: 600;
+  }
+}
+
+/*
+  The rest of the page's controls, flattened: the AND/OR and sort segments as one hairline-bordered
+  control with a blue wash on the chosen side, the tag boxes as plain 16px checkboxes, and the two
+  toolbars as plain rows over a hairline rather than raised bands.
+*/
+.layout-tags {
+  .w-page {
+    background: none !important;
+    width: 100%;
+    max-width: 960px;
+    margin-inline: auto;
+  }
+
+  &-match,
+  &-toolbar {
+    background: none !important;
+    box-shadow: none !important;
+    border-bottom: 1px solid #e9ecef;
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+    }
+  }
+
+  .w-btn-toggle {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    box-shadow: none !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+
+    .w-btn-toggle__segment {
+      min-height: 28px;
+      border-radius: 0;
+      background: none !important;
+      box-shadow: none !important;
+      color: inherit !important;
+      font-size: 12.5px;
+      font-weight: 500;
+
+      & + .w-btn-toggle__segment {
+        border-left: 1px solid #dee2e6;
+
+        @at-root .body--dark & {
+          border-left-color: #4a4a46;
+        }
+      }
+
+      &[aria-checked='false']:hover {
+        background-color: #f1f3f5 !important;
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.07) !important;
+        }
+      }
+
+      &[aria-checked='true'] {
+        background-color: #e7f5ff !important;
+        color: #1971c2 !important;
+
+        @at-root .body--dark & {
+          background-color: rgb(77 171 247 / 0.16) !important;
+          color: #74c0fc !important;
+        }
+      }
+    }
+  }
+
+  .w-checkbox__box {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background-color: #fff;
+    box-shadow: inset 0 0 0 1px #adb5bd !important;
+
+    @at-root .body--dark & {
+      background-color: #262624;
+      box-shadow: inset 0 0 0 1px #6b6b66 !important;
+    }
+
+    &.w-checkbox__box--on {
+      background-color: #228be6 !important;
+      box-shadow: none !important;
+    }
+  }
+
+  &-orderby .w-select {
+    min-width: 140px;
+  }
+
+  .w-footer .site-footer {
+    @at-root .body--light & {
+      background-color: #f8f9fa;
+      color: #868e96;
+      border-top: 1px solid #e9ecef;
+    }
+  }
+}
+
+/*
+  The controls a second time, at a size that reads: the AND/OR and sort segments 32px tall with 13px
+  type and 18px glyphs, the direction arrows as square buttons, the Order By dropdown at the field size
+  of the other filters, and the tags themselves at 14.5px.
+*/
+.layout-tags {
+  .w-btn-toggle .w-btn-toggle__segment {
+    min-width: 36px;
+    min-height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+
+    .w-icon {
+      font-size: 18px;
+    }
+  }
+
+  &-sort .w-btn-toggle__segment,
+  &-orderby .w-btn-toggle .w-btn-toggle__segment {
+    padding: 0;
+    width: 34px;
+  }
+
+  &-orderby {
+    align-items: center;
+    gap: 8px;
+
+    .text-caption {
+      color: #868e96;
+      font-size: 12.5px;
+    }
+  }
+
+  &-toolbar .w-field {
+    min-height: 34px !important;
+    font-size: 13px;
+
+    .w-select-trigger {
+      min-height: 32px;
+      font-size: 13px;
+      font-weight: 400;
+    }
+
+    input {
+      font-size: 13px;
+    }
+
+    &:focus-within {
+      border-color: #339af0 !important;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25) !important;
+    }
+  }
+
+  &-tag {
+    min-height: 34px;
+
+    .w-checkbox {
+      font-size: 14.5px;
+      padding-block: 0.4rem;
+
+      > span:not(.w-checkbox__box) {
+        font-size: 14.5px;
+      }
+    }
+  }
+
+  &-count {
+    font-size: 12px;
+  }
+
+  &-letter {
+    font-size: 12px;
+  }
+}
+
+/*
+  A matching page drawn as the search page draws one: the tile, the title over its excerpt and address, and
+  the date over the page's tags at the far side.
+*/
+.layout-tags {
+  &-result {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  &-result-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &-result-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  &-result-desc,
+  &-result-path {
+    overflow-wrap: anywhere;
+    color: #868e96;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  &-result-desc {
+    @at-root .body--light & {
+      color: #495057;
+    }
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.7);
+    }
+  }
+
+  &-result-side {
+    flex: none;
+    max-width: 40%;
+    text-align: end;
+  }
+
+  &-result-date {
+    color: #868e96;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  &-itemtags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 6px;
+
+    > span {
+      padding: 1px 8px;
+      border-radius: 6px;
+      background-color: #f1f3f5;
+      color: #495057;
+      font-size: 12px;
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.1);
+        color: rgb(255 255 255 / 0.8);
+      }
+    }
+  }
+
+  @media (max-width: $breakpoint-xs-max) {
+    &-result {
+      flex-wrap: wrap;
+    }
+
+    &-result-side {
+      max-width: none;
+      width: 100%;
+      text-align: start;
+    }
+
+    &-itemtags {
+      justify-content: flex-start;
+    }
+  }
+}
+
+/* No card edge on a row, and the clear-selection button as quiet as the segments beside it */
+.layout-tags {
+  &-result {
+    border: 0 !important;
+  }
+
+  &-match > .w-btn {
+    min-height: 32px !important;
+    min-width: 32px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px !important;
+    background: none !important;
+    box-shadow: none !important;
+    color: inherit !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.12) !important;
+    }
+  }
 }
 
 body.body--dark {

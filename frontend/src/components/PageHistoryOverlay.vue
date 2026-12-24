@@ -1,47 +1,21 @@
 <template>
   <w-layout class="page-history" view="hHh lpR fFf" container>
-    <w-header class="card-header px-4 py-2">
-      <w-icon name="img:/_assets/icons/fluent-history.svg" left size="md" />
-      <span>{{ t('history.title') }}</span>
-      <!--
-        Centred on the header itself rather than on the space left between the two groups of
-        controls, which are nowhere near the same width — hence absolute rather than a pair of
-        spacers. Ignores the pointer so it can overlap nothing it would block.
-      -->
+    <!-- ----------------------------------------------------- -->
+    <!-- HEADER -->
+    <!-- ----------------------------------------------------- -->
+    <w-header class="page-history-header">
+      <w-icon name="tabler:history" size="20px" />
+      <span class="page-history-heading">{{ t('history.title') }}</span>
       <span class="page-history-page">{{ pageStore.title }}</span>
       <w-space />
       <transition name="syncing">
-        <w-spinner class="mr-4" v-show="state.loading > 0" color="accent" size="20px" />
+        <w-spinner v-show="state.loading > 0" class="mr-3" color="primary" size="18px" />
       </transition>
-      <!--
-        How the two versions are laid against each other. Up here rather than over the diff, so the
-        compare bar below can stay exactly two halves lining up with the editor's own two panes.
-      -->
-      <w-btn-group class="mr-6">
-        <w-btn
-          push
-          dense
-          no-caps
-          :label="t(`history.sideBySide`)"
-          padding="0.285em sm"
-          :color="state.inline ? `white` : `secondary`"
-          :text-color="state.inline ? `black` : `white`"
-          @click="state.inline = false" />
-        <w-btn
-          push
-          dense
-          no-caps
-          :label="t(`history.inline`)"
-          padding="0.285em sm"
-          :color="state.inline ? `secondary` : `white`"
-          :text-color="state.inline ? `white` : `black`"
-          @click="state.inline = true" />
-      </w-btn-group>
       <w-btn
-        icon="la:times"
-        color="pink-2"
-        dense
+        class="page-bar-btn"
+        icon="tabler:x"
         flat
+        dense
         :aria-label="t(`common.actions.close`)"
         @click="close">
         <w-tooltip anchor="bottom middle" self="top middle">{{
@@ -51,34 +25,40 @@
     </w-header>
 
     <!-- ----------------------------------------------------- -->
-    <!-- TIMELINE -->
+    <!-- VERSIONS -->
     <!-- ----------------------------------------------------- -->
-    <w-drawer class="page-history-sidebar" :model-value="true" :width="380">
+    <w-drawer class="page-history-sidebar" :model-value="true" :width="300">
       <w-scroll-area :thumb-style="thumb" :bar-style="bar" style="height: 100%">
-        <div class="page-history-timeline" v-if="state.versions.length > 0">
+        <div v-if="state.versions.length > 0" class="page-history-list">
           <div
-            class="page-history-item"
             v-for="(version, idx) of state.versions"
             :key="version.id"
-            :class="{ 'is-picked': version.id === state.aId || version.id === state.bId }"
+            class="page-history-item"
+            :class="{
+              'is-selected': version.id === state.bId,
+              'is-compared': version.id === state.aId
+            }"
             role="button"
             tabindex="0"
             @click="selectVersion(idx)"
             @keydown.enter="selectVersion(idx)">
-            <!-- The subway stop: the line itself is drawn by the item, this is the dot on it. -->
-            <div class="page-history-dot" :class="actionStyle(version.action).dot">
-              <w-icon :name="actionStyle(version.action).icon" size="15px" />
-            </div>
             <div class="page-history-body">
-              <div class="flex items-center gap-2">
-                <strong>{{ actionLabel(version.action) }}</strong>
-                <w-badge v-if="idx === 0" color="primary" rounded>
-                  {{ t('history.current') }}
-                </w-badge>
+              <div class="page-history-date">
+                <span>{{ humanizeDate(version.versionDate) }}</span>
+                <span v-if="idx === 0" class="page-history-current">{{
+                  t('history.current')
+                }}</span>
               </div>
-              <div class="page-history-meta">{{ humanizeDate(version.versionDate) }}</div>
-              <div class="page-history-meta flex items-center gap-1">
-                <span>{{ version.author.name || t('history.unknownAuthor') }}</span>
+              <div class="page-history-author">
+                <w-avatar
+                  size="20px"
+                  :color="avatarColorFor(version.author.id || version.author.name)"
+                  text-color="white">
+                  <span>{{ initialOf(version.author.name) }}</span>
+                </w-avatar>
+                <span class="truncate">{{
+                  version.author.name || t('history.unknownAuthor')
+                }}</span>
                 <!-- -> Written by an AI assistant on the author's behalf (`pageHistory.via`) -->
                 <w-badge
                   v-if="version.via === `mcp` && siteStore.showAiBadge"
@@ -88,37 +68,36 @@
                   <w-tooltip>{{ t('common.page.aiBadgeHint') }}</w-tooltip>
                 </w-badge>
               </div>
-              <!-- Where it went, which is the whole point of telling a move apart from an edit. -->
-              <div class="page-history-meta" v-if="version.action === `moved`">
-                /{{ version.path }}
+              <div class="page-history-kind">
+                {{ actionLabel(version.action) }}
+                <!-- Where it went, which is the whole point of telling a move apart from an edit. -->
+                <span v-if="version.action === `moved`">· /{{ version.path }}</span>
+              </div>
+              <!-- Why, in the author's own words, when the site asks for a reason on save. -->
+              <div v-if="version.reason" class="page-history-reason">{{ version.reason }}</div>
+              <div v-if="version.changedFields.length > 0" class="page-history-fields">
+                {{ t('history.changedFields', { fields: version.changedFields.join(', ') }) }}
               </div>
             </div>
-            <!--
-              Stops the click from also reaching the item, which would move both letters at once.
-            -->
-            <div class="page-history-pick" @click.stop>
+            <!-- Stops the click from also reaching the item, which would select it as well. -->
+            <div class="page-history-more" @click.stop>
               <w-btn
+                class="page-bar-btn"
                 flat
                 dense
-                round
-                icon="la:ellipsis-h"
-                color="grey-5"
+                icon="tabler:dots"
                 :aria-label="t(`history.versionActions`)">
-                <w-menu class="translucent-menu" auto-close anchor="bottom left" self="top left">
-                  <!--
-                    `!min-w-0 !pr-2` on each icon section, and literal colour classes rather than
-                    WIcon's `color` prop — both for the same reasons as the profile menu this copies.
-                  -->
-                  <w-list dense padding style="min-width: 260px">
+                <w-menu class="sidebar-menu" auto-close anchor="bottom right" self="top right">
+                  <w-list padding style="min-width: 240px">
                     <w-item clickable @click="pick(`a`, version.id)">
-                      <w-item-section avatar class="!min-w-0 !pr-2">
-                        <w-icon name="mdi:letter-a-box" class="text-blue-7" />
+                      <w-item-section avatar>
+                        <w-icon name="tabler:arrow-bar-to-left" size="16px" />
                       </w-item-section>
                       <w-item-section>{{ t('history.setAsSource') }}</w-item-section>
                     </w-item>
                     <w-item clickable @click="pick(`b`, version.id)">
-                      <w-item-section avatar class="!min-w-0 !pr-2">
-                        <w-icon name="mdi:letter-b-box" class="text-blue-7" />
+                      <w-item-section avatar>
+                        <w-icon name="tabler:arrow-bar-to-right" size="16px" />
                       </w-item-section>
                       <w-item-section>{{ t('history.setAsTarget') }}</w-item-section>
                     </w-item>
@@ -135,38 +114,34 @@
                       opens a TAB leaves the timeline where the reader left it.
                     -->
                     <w-item :to="`/_version/${version.id}`" @click="leaveForVersion">
-                      <w-item-section avatar class="!min-w-0 !pr-2">
-                        <w-icon name="la:eye" class="text-blue-7" />
-                      </w-item-section>
+                      <w-item-section avatar
+                        ><w-icon name="tabler:eye" size="16px"
+                      /></w-item-section>
                       <w-item-section>{{ t('history.viewVersion') }}</w-item-section>
                     </w-item>
                     <w-item clickable @click="viewSource(version)">
-                      <w-item-section avatar class="!min-w-0 !pr-2">
-                        <w-icon name="la:code" class="text-blue-7" />
-                      </w-item-section>
+                      <w-item-section avatar
+                        ><w-icon name="tabler:code" size="16px"
+                      /></w-item-section>
                       <w-item-section>{{ t('history.viewSource') }}</w-item-section>
                     </w-item>
                     <w-item clickable @click="downloadVersion(version)">
-                      <w-item-section avatar class="!min-w-0 !pr-2">
-                        <w-icon name="la:download" class="text-blue-7" />
+                      <w-item-section avatar>
+                        <w-icon name="tabler:download" size="16px" />
                       </w-item-section>
                       <w-item-section>{{ t('history.downloadVersion') }}</w-item-section>
                     </w-item>
                     <template v-if="userStore.can(`write:pages`)">
                       <w-separator class="my-1" />
-                      <!--
-                        Writes over the page, so it reads as the one destructive thing in here — the
-                        same red the profile menu gives its one irreversible entry.
-                      -->
                       <w-item clickable @click="restoreVersion(version)">
-                        <w-item-section avatar class="!min-w-0 !pr-2">
-                          <w-icon name="la:undo" class="text-negative" />
+                        <w-item-section avatar>
+                          <w-icon name="tabler:restore" size="16px" />
                         </w-item-section>
                         <w-item-section>{{ t('history.restore') }}</w-item-section>
                       </w-item>
                       <w-item clickable @click="branchFrom(version)">
-                        <w-item-section avatar class="!min-w-0 !pr-2">
-                          <w-icon name="la:code-branch" class="text-blue-7" />
+                        <w-item-section avatar>
+                          <w-icon name="tabler:git-branch" size="16px" />
                         </w-item-section>
                         <w-item-section>{{ t('history.branchOff') }}</w-item-section>
                       </w-item>
@@ -174,83 +149,131 @@
                   </w-list>
                 </w-menu>
               </w-btn>
-              <!-- Not `unelevated`: the push ledge is the point, and that prop would flatten it. -->
-              <w-btn-group>
-                <w-btn
-                  push
-                  glossy
-                  dense
-                  no-caps
-                  label="A"
-                  padding="0.285em sm"
-                  :color="version.id === state.aId ? `pink-6` : `dark-3`"
-                  :aria-label="t(`history.pickA`)"
-                  @click="pick(`a`, version.id)" />
-                <w-btn
-                  push
-                  glossy
-                  dense
-                  no-caps
-                  label="B"
-                  padding="0.285em sm"
-                  :color="version.id === state.bId ? `pink-6` : `dark-3`"
-                  :aria-label="t(`history.pickB`)"
-                  @click="pick(`b`, version.id)" />
-              </w-btn-group>
-            </div>
-            <!--
-              A row of their own, under the buttons rather than beside them: both are prose that runs
-              on, and the column left over next to the A/B group is too narrow to read either in.
-            -->
-            <div
-              class="page-history-notes"
-              v-if="version.reason || version.changedFields.length > 0">
-              <!-- Why, in the author's own words, when the site asks for a reason on save. -->
-              <div class="page-history-reason" v-if="version.reason">{{ version.reason }}</div>
-              <div class="page-history-fields" v-if="version.changedFields.length > 0">
-                {{ t('history.changedFields', { fields: version.changedFields.join(', ') }) }}
-              </div>
             </div>
           </div>
         </div>
-        <div class="p-4 text-grey-5" v-else-if="state.loading < 1">{{ t('history.none') }}</div>
+        <div v-else-if="state.loading < 1" class="page-history-empty">{{ t('history.none') }}</div>
       </w-scroll-area>
     </w-drawer>
 
     <!-- ----------------------------------------------------- -->
-    <!-- DIFF -->
+    <!-- THE VERSION -->
     <!-- ----------------------------------------------------- -->
     <w-page-container>
       <w-page class="page-history-main">
-        <div class="p-4 text-grey-5" v-if="state.notice">{{ state.notice }}</div>
+        <div v-if="state.notice" class="page-history-empty">{{ state.notice }}</div>
         <template v-else-if="state.versions.length > 0">
-          <div class="page-history-compare">
-            <div class="page-history-side">
-              <span class="page-history-letter">A</span>
-              <div class="min-w-0">
-                <div class="truncate">{{ sideLabel(sideA) }}</div>
-                <div class="page-history-meta truncate">{{ sideCaption(sideA) }}</div>
+          <div class="page-history-bar">
+            <div class="page-history-bar-info">
+              <div class="page-history-bar-title">{{ sideLabel(sideB) }}</div>
+              <div v-if="titleChange" class="page-history-bar-sub">
+                {{ t('history.titleChange', { from: titleChange.from, to: titleChange.to }) }}
               </div>
-              <!-- A literal class, not `color`: that prop builds one at runtime, which Tailwind
-                   never emits. `ml-auto` puts it on the seam between the two panes. -->
-              <w-icon class="text-grey-6 ml-auto" name="la:arrow-right" />
-            </div>
-            <div class="page-history-side">
-              <span class="page-history-letter">B</span>
-              <div class="min-w-0">
-                <div class="truncate">{{ sideLabel(sideB) }}</div>
-                <div class="page-history-meta truncate">{{ sideCaption(sideB) }}</div>
+              <div class="page-history-bar-sub">
+                {{
+                  sideA
+                    ? t('history.comparedWith', { date: sideLabel(sideA) })
+                    : t('history.firstVersion')
+                }}
               </div>
             </div>
+            <w-space />
+            <div class="page-history-tabs" role="tablist">
+              <button
+                v-for="mode of VIEWS"
+                :key="mode.id"
+                type="button"
+                role="tab"
+                :aria-selected="state.view === mode.id"
+                :class="{ 'is-active': state.view === mode.id }"
+                @click="state.view = mode.id">
+                <w-icon :name="mode.icon" size="15px" />
+                {{ t(mode.label) }}
+              </button>
+            </div>
+            <label v-if="state.view === `preview` && sideA" class="page-history-highlight">
+              <w-toggle v-model="state.highlight" dense :aria-label="t(`history.highlight`)" />
+              <span>{{ t('history.highlight') }}</span>
+            </label>
+            <w-btn
+              v-if="canRestore"
+              class="page-edit-btn is-ghost"
+              flat
+              no-caps
+              icon="tabler:restore"
+              :label="t('history.restoreThis')"
+              @click="restoreVersion(sideB)" />
           </div>
           <!--
-            An identical diff looks like a failure otherwise: a metadata-only edit leaves the source
-            untouched, and the timeline entry is where what actually changed is listed.
+            An identical comparison looks like a failure otherwise: a metadata-only edit leaves the
+            content untouched, and the list is where what actually changed is written down.
           -->
-          <div class="page-history-same" v-if="state.sameContent">
+          <div v-if="state.sameContent" class="page-history-same">
             {{ t('history.sameContent') }}
           </div>
-          <div ref="diffEl" class="page-history-diff" />
+          <div v-if="state.view === `preview` && onlyFormatting" class="page-history-same">
+            {{ t('history.onlyFormatting') }}
+          </div>
+          <w-scroll-area v-show="state.view === `preview`" class="page-history-preview-scroll">
+            <div class="page-history-preview">
+              <h1 class="page-doc-title">{{ sideB?.title || pageStore.title }}</h1>
+              <div class="page-contents history-preview" v-html="previewHtml" />
+            </div>
+          </w-scroll-area>
+          <w-scroll-area v-show="state.view !== `preview`" class="page-history-preview-scroll">
+            <div v-if="diffRows.length === 0" class="page-history-empty">
+              {{ t('history.noChanges') }}
+            </div>
+            <table v-else class="gh-diff" :class="{ 'is-split': state.view === `split` }">
+              <!-- Fixed layout takes its widths from the first row, which is a fold bar: say them here -->
+              <colgroup v-if="state.view === `inline`">
+                <col style="width: 52px" />
+                <col style="width: 52px" />
+                <col style="width: 20px" />
+                <col />
+              </colgroup>
+              <colgroup v-else>
+                <col style="width: 52px" />
+                <col />
+                <col style="width: 52px" />
+                <col />
+              </colgroup>
+              <tbody v-if="state.view === `inline`">
+                <tr v-for="(row, i) of diffRows" :key="i" :class="`gh-${row.type}`">
+                  <template v-if="row.type === `gap`">
+                    <td colspan="4">{{ t('history.unchangedLines', { count: row.hidden }) }}</td>
+                  </template>
+                  <template v-else>
+                    <td class="gh-no">{{ row.oldNo }}</td>
+                    <td class="gh-no">{{ row.newNo }}</td>
+                    <td class="gh-sign">
+                      {{ row.type === `add` ? `+` : row.type === `del` ? `-` : `` }}
+                    </td>
+                    <td class="gh-text">{{ row.text }}</td>
+                  </template>
+                </tr>
+              </tbody>
+              <tbody v-else>
+                <tr v-for="(row, i) of splitDiffRows" :key="i" :class="`gh-${row.type}`">
+                  <template v-if="row.type === `gap`">
+                    <td colspan="4">{{ t('history.unchangedLines', { count: row.hidden }) }}</td>
+                  </template>
+                  <template v-else-if="row.type === `ctx`">
+                    <td class="gh-no">{{ row.oldNo }}</td>
+                    <td class="gh-text">{{ row.text }}</td>
+                    <td class="gh-no">{{ row.newNo }}</td>
+                    <td class="gh-text">{{ row.text }}</td>
+                  </template>
+                  <template v-else>
+                    <td class="gh-no" :class="{ 'gh-del': row.left }">{{ row.left?.oldNo }}</td>
+                    <td class="gh-text" :class="{ 'gh-del': row.left }">{{ row.left?.text }}</td>
+                    <td class="gh-no" :class="{ 'gh-add': row.right }">{{ row.right?.newNo }}</td>
+                    <td class="gh-text" :class="{ 'gh-add': row.right }">{{ row.right?.text }}</td>
+                  </template>
+                </tr>
+              </tbody>
+            </table>
+          </w-scroll-area>
         </template>
       </w-page>
     </w-page-container>
@@ -258,20 +281,14 @@
 </template>
 
 <script setup>
-import {
-  computed,
-  defineAsyncComponent,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  reactive,
-  ref,
-  watch
-} from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
-import * as monaco from 'monaco-editor'
+import { avatarColorFor } from '@/helpers/avatarColors'
+import { highlightChanges } from '@/helpers/htmlDiff'
+import { diffLines, splitRows } from '@/helpers/lineDiff'
+import { sanitizeRender } from '@/helpers/sanitizeRender'
 import {
   renderVersionSource,
   saveVersionSource,
@@ -327,48 +344,40 @@ const state = reactive({
   notice: '',
   /** Set alongside the models rather than computed: the fetched sources are held outside `state`. */
   sameContent: false,
-  /** One column with the changes marked in place, rather than the two-column default. */
-  inline: false
+  /** How the two versions are laid out: the page as it reads, or the source changes in two columns or one. */
+  view: 'preview',
+  /** Whether the preview marks what changed from A to B. */
+  highlight: true,
+  /** The two sides as sanitized HTML, which the preview draws and the highlighting compares. */
+  rendered: { a: '', b: '' },
+  /** The same two sides as source text. */
+  sources: { a: '', b: '' }
 })
 
 const thumb = {
   right: '2px',
   borderRadius: '5px',
-  backgroundColor: '#FFF',
+  backgroundColor: '#868e96',
   width: '5px',
-  opacity: 0.25
+  opacity: 0.4
 }
 const bar = {
-  backgroundColor: '#000',
+  backgroundColor: 'transparent',
   width: '9px',
-  opacity: 0.25
+  opacity: 0
 }
 
-/**
- * How each kind of change reads on the line. Both halves are literals on purpose: an icon name built
- * at runtime is not inlined by the icon generator, and a class built at runtime is not emitted by
- * Tailwind.
- */
-const ACTION_STYLES = {
-  created: { icon: 'la:plus', dot: 'bg-positive' },
-  updated: { icon: 'la:pen', dot: 'bg-blue-7' },
-  moved: { icon: 'la:share', dot: 'bg-warning' },
-  deleted: { icon: 'la:trash', dot: 'bg-negative' },
-  restored: { icon: 'la:undo', dot: 'bg-teal' }
-}
-const ACTION_FALLBACK = { icon: 'la:circle', dot: 'bg-grey-7' }
+/** The kinds of change a version records, which `history.action.<kind>` has a label for. */
+const ACTIONS = ['created', 'updated', 'moved', 'deleted', 'restored']
+
+/** The three ways to look at a comparison, in the order the control lists them. */
+const VIEWS = [
+  { id: 'preview', icon: 'tabler:eye', label: 'history.preview' },
+  { id: 'split', icon: 'tabler:layout-columns', label: 'history.sideBySide' },
+  { id: 'inline', icon: 'tabler:layout-rows', label: 'history.inline' }
+]
 
 // REFS
-
-const diffEl = ref(null)
-
-/*
-  The Monaco instances, deliberately outside `state`: they are large objects with their own internals,
-  and making them reactive buys nothing and costs a lot.
-*/
-let diffEditor = null
-let originalModel = null
-let modifiedModel = null
 
 /** The versions whose source has been fetched, keyed by id. Kept out of `state` for the same reason. */
 const contents = new Map()
@@ -381,15 +390,42 @@ let applyToken = 0
 const sideA = computed(() => state.versions.find((v) => v.id === state.aId) ?? null)
 const sideB = computed(() => state.versions.find((v) => v.id === state.bId) ?? null)
 
+/** The page as B reads, with what changed since A marked on it when asked. */
+const previewHtml = computed(() => {
+  if (state.highlight && state.aId) {
+    return highlightChanges(state.rendered.a, state.rendered.b).html
+  }
+  return state.rendered.b
+})
+
+/** A rename between the two sides, which the body diff alone would never show. */
+const titleChange = computed(() =>
+  sideA.value && sideB.value && sideA.value.title !== sideB.value.title
+    ? { from: sideA.value.title, to: sideB.value.title }
+    : null
+)
+
+/** The source changes from A to B, as GitHub's history shows them. */
+const diffRows = computed(() => diffLines(state.sources.a, state.sources.b))
+const splitDiffRows = computed(() => splitRows(diffRows.value))
+
+/** The source differs but the page reads the same: markup, spacing or numbering changed, nothing visible. */
+const onlyFormatting = computed(
+  () =>
+    Boolean(state.aId) &&
+    !state.sameContent &&
+    !highlightChanges(state.rendered.a, state.rendered.b).changed
+)
+
+/** Writing a version back over the page: for a writer, and not for the version that already stands. */
+const canRestore = computed(
+  () =>
+    Boolean(sideB.value) && sideB.value.id !== state.versions[0]?.id && userStore.can('write:pages')
+)
+
 // WATCHERS
 
 watch(() => [state.aId, state.bId], applyDiff)
-
-// -> A live option, so switching keeps the scroll position and the models rather than rebuilding
-watch(
-  () => state.inline,
-  (inline) => diffEditor?.updateOptions({ renderSideBySide: !inline })
-)
 
 // METHODS
 
@@ -401,12 +437,12 @@ function humanizeDate(val) {
   return userStore.formatDateTime(t, val)
 }
 
-function actionStyle(action) {
-  return ACTION_STYLES[action] ?? ACTION_FALLBACK
+function actionLabel(action) {
+  return ACTIONS.includes(action) ? t(`history.action.${action}`) : action
 }
 
-function actionLabel(action) {
-  return ACTION_STYLES[action] ? t(`history.action.${action}`) : action
+function initialOf(name) {
+  return (name || '?').trim().charAt(0).toUpperCase()
 }
 
 function sideLabel(version) {
@@ -673,67 +709,20 @@ function branchFrom(version) {
   })
 }
 
-/** The editor is built on first use, since the container only exists once there is history to show. */
-async function mountEditor() {
-  await nextTick()
-  if (diffEditor || !diffEl.value) {
-    return
-  }
-
-  // -> The markdown editor's theme, defined again here because that component may never have mounted
-  monaco.editor.defineTheme('wikijs', {
-    base: 'vs-dark',
-    inherit: true,
-    rules: [],
-    colors: {
-      'editor.background': '#070a0d',
-      'editor.lineHighlightBackground': '#0d1117',
-      'editorLineNumber.foreground': '#546e7a',
-      'editorGutter.background': '#0d1117'
-    }
-  })
-
-  diffEditor = monaco.editor.createDiffEditor(diffEl.value, {
-    automaticLayout: true,
-    fontSize: 14,
-    // -> Side by side by default: this exists to compare the two, and an inline diff of prose reads
-    //    as a jumble of half-lines. The header offers the other way for anyone who prefers it.
-    renderSideBySide: !state.inline,
-    originalEditable: false,
-    // -> A reader, not an editor. Restoring a version is its own action, and is not implemented yet.
-    readOnly: true,
-    scrollBeyondLastLine: false,
-    theme: 'wikijs',
-    wordWrap: 'on'
-  })
-}
-
-/** The format the page was written in at the time, which is what colours the two sides. */
-function languageOf(version) {
-  return versionContentType(version) === 'html' ? 'html' : 'markdown'
-}
-
 async function applyDiff() {
   const token = ++applyToken
   state.loading++
   try {
     const [a, b] = await Promise.all([loadVersion(state.aId), loadVersion(state.bId)])
-    await mountEditor()
-    // -> A newer comparison started while this one was in flight, and owns the editor now
-    if (token !== applyToken || !diffEditor) {
+    const [renderedA, renderedB] = await Promise.all([a ? renderOf(a) : '', b ? renderOf(b) : ''])
+    // -> A newer comparison started while this one was in flight, and owns the screen now
+    if (token !== applyToken) {
       return
     }
-
+    // -> Sanitized as every render on screen is: a version's source is whatever its author typed
+    state.rendered = { a: sanitizeRender(renderedA), b: sanitizeRender(renderedB) }
+    state.sources = { a: a?.content ?? '', b: b?.content ?? '' }
     state.sameContent = Boolean(a && b && a.content === b.content)
-
-    const previous = [originalModel, modifiedModel]
-    originalModel = monaco.editor.createModel(a?.content ?? '', languageOf(a ?? b))
-    modifiedModel = monaco.editor.createModel(b?.content ?? '', languageOf(b))
-    diffEditor.setModel({ original: originalModel, modified: modifiedModel })
-    // -> After the swap, not before: disposing a model the editor still holds blanks the pane
-    for (const model of previous) {
-      model?.dispose()
-    }
   } catch (err) {
     notify({
       type: 'negative',
@@ -743,15 +732,6 @@ async function applyDiff() {
   } finally {
     state.loading--
   }
-}
-
-function disposeEditor() {
-  diffEditor?.dispose()
-  originalModel?.dispose()
-  modifiedModel?.dispose()
-  diffEditor = null
-  originalModel = null
-  modifiedModel = null
 }
 
 async function load() {
@@ -783,213 +763,418 @@ async function load() {
 // MOUNTED
 
 onMounted(load)
-
-onBeforeUnmount(disposeEditor)
 </script>
 
 <style lang="scss">
-/** The subway line: its colour, and the radius of the turn it makes at the end. */
-$timeline-line: rgba(#fff, 0.12);
-$timeline-turn: 16px;
-
+/* Docmost's history screen: a white sheet, a plain list on the left, the version on the right. */
 .page-history {
-  /* -> The header is the positioning context for the page title below */
-  .card-header {
+  background-color: #fff;
+  color: #212529;
+
+  &-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     position: relative;
+    padding: 0.6rem 1rem;
+    background-color: #fff;
+    color: inherit;
+    border-bottom: 1px solid #dee2e6;
+    box-shadow: none;
+  }
+
+  &-heading {
+    font-weight: 600;
+    font-size: 0.95rem;
   }
 
   &-page {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    /* -> Never wide enough to reach either group of controls; a long title is cut instead */
+    font-size: 0.85rem;
+    color: #868e96;
     max-width: 40%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    pointer-events: none;
-    font-size: 0.8rem;
-    opacity: 0.6;
   }
 
   &-sidebar {
-    background-color: $dark-5;
-    color: #fff;
-    border-right: 1px solid rgba(#fff, 0.08);
+    background-color: #fff;
+    color: inherit;
+    border-right: 1px solid #dee2e6;
   }
 
-  &-main {
-    display: flex;
-    flex-direction: column;
-    background-color: $dark-6;
-    color: #fff;
-    /* -> The grid cell already has a height; this claims it so the diff can fill what is left */
-    height: 100%;
-    min-height: 0;
-  }
-
-  /* The subway line: one continuous rule behind the dots, drawn by the list rather than the items. */
-  &-timeline {
-    position: relative;
-    /* -> The extra bottom padding is what the line's turn stops short of; see `bottom` below */
-    padding: 1rem 0 calc(#{$timeline-turn} + 1rem);
-
-    /*
-      The line: down behind the dots, then a quarter turn out to the left edge rather than stopping
-      in mid-air.
-
-      Both halves are ONE border of ONE box -- the right and bottom edges of an invisible rectangle,
-      joined by a corner radius -- rather than a straight element meeting a curved one. Two elements
-      cannot be made to match under fractional display scaling: each snaps to the device pixel grid
-      from its own layout box, so at 125% or 150% one lands on a whole device pixel and the other
-      straddles two, and the seam shows as a change of thickness. As a single border there is nothing
-      to line up: the browser rasterises the straight stretch and the curve as one path.
-
-      The box's right edge sits under the middle of the dots: 1rem of padding, half of the 28px dot,
-      half of the 2px line.
-    */
-    &::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      /*
-        Held off the bottom edge: with enough entries to fill the drawer the turn would otherwise
-        run into the bottom of the overlay, reading as a line that was cut off rather than one that
-        ended.
-      */
-      bottom: $timeline-turn;
-      left: 0;
-      width: calc(1rem + 14px + 1px);
-      border-right: 2px solid $timeline-line;
-      border-bottom: 2px solid $timeline-line;
-      border-bottom-right-radius: $timeline-turn;
-    }
+  &-list {
+    padding: 0.5rem;
   }
 
   &-item {
     position: relative;
     display: flex;
-    /* -> Wraps so the notes below can claim a row of their own; no row gap, since they bring their
-          own margin */
-    flex-wrap: wrap;
     align-items: flex-start;
-    gap: 0 0.75rem;
-    padding: 0.75rem 1rem;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 6px;
     cursor: pointer;
 
     &:hover {
-      background-color: rgba(#fff, 0.04);
+      background-color: #f1f3f5;
     }
 
-    /*
-      An inset shadow rather than a `border-left`, which is what this was: a border is part of the
-      box, so it pushed the row's contents 3px across and took the dot of every picked entry off the
-      line while the unpicked ones stayed on it.
-    */
-    &.is-picked {
-      background-color: rgba($primary, 0.16);
-      box-shadow: inset 3px 0 0 $primary;
+    &.is-selected {
+      background-color: #e7f5ff;
     }
-  }
 
-  &-dot {
-    flex: 0 0 28px;
-    height: 28px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #fff;
-    /* -> A ring in the sidebar's own colour, so the line appears to pass behind the dot */
-    box-shadow: 0 0 0 3px $dark-5;
+    &.is-compared:not(.is-selected) {
+      background-color: #f8f9fa;
+    }
   }
 
   &-body {
     flex: 1 1 auto;
     min-width: 0;
     font-size: 0.85rem;
-    line-height: 1.35;
+    line-height: 1.4;
   }
 
-  &-meta {
+  &-date {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 500;
+  }
+
+  &-current {
+    padding: 0 6px;
+    border-radius: 9px;
+    background-color: #d0ebff;
+    color: #1971c2;
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+
+  &-author {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.25rem;
+    color: #495057;
+  }
+
+  &-kind,
+  &-fields {
+    margin-top: 0.2rem;
     font-size: 0.75rem;
-    color: rgba(#fff, 0.6);
-  }
-
-  /* -> Full width, indented to sit under the entry's text rather than under its dot */
-  &-notes {
-    flex: 0 0 100%;
-    min-width: 0;
-    padding-left: calc(28px + 0.75rem);
+    color: #868e96;
+    word-break: break-word;
   }
 
   &-reason {
-    margin-top: 0.25rem;
+    margin-top: 0.2rem;
     font-size: 0.78rem;
     font-style: italic;
-    color: rgba(#fff, 0.8);
+    color: #495057;
     word-break: break-word;
   }
 
-  &-fields {
-    margin-top: 0.25rem;
-    font-size: 0.7rem;
-    color: rgba(#fff, 0.45);
-    word-break: break-word;
+  &-more {
+    flex: 0 0 auto;
+    opacity: 0;
   }
 
-  &-pick {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
+  &-item:hover &-more,
+  &-item.is-selected &-more,
+  &-more:focus-within {
+    opacity: 1;
   }
 
-  &-compare {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    /* -> No gap: each side owns exactly half the width, and its own padding keeps the two apart */
-    padding: 0.75rem 0;
-    border-bottom: 1px solid rgba(#fff, 0.1);
+  &-empty {
+    padding: 1rem;
+    color: #868e96;
     font-size: 0.85rem;
   }
 
-  /* -> Half each, so B starts on the divider between the editor's two panes rather than wherever
-        the row's other contents happen to leave it */
-  &-side {
+  &-main {
     display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    flex: 0 0 50%;
-    min-width: 0;
-    padding: 0 1rem;
+    flex-direction: column;
+    background-color: #fff;
+    height: 100%;
+    min-height: 0;
   }
 
-  &-letter {
-    flex: 0 0 24px;
-    height: 24px;
-    border-radius: 4px;
-    background-color: $primary;
-    color: #fff;
+  &-bar {
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 1rem;
+    padding: 0.6rem 1.25rem;
+    border-bottom: 1px solid #dee2e6;
+  }
+
+  &-bar-title {
     font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  &-bar-sub {
     font-size: 0.75rem;
+    color: #868e96;
+  }
+
+  &-tabs {
+    display: flex;
+    gap: 0.25rem;
+    padding: 2px;
+    border-radius: 6px;
+    background-color: #f1f3f5;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #495057;
+
+      &.is-active {
+        background-color: #fff;
+        color: #212529;
+        box-shadow: 0 1px 2px rgba(#000, 0.12);
+      }
+    }
+  }
+
+  &-highlight {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    color: #495057;
+    cursor: pointer;
   }
 
   &-same {
     flex: 0 0 auto;
-    padding: 0.5rem 1rem;
+    padding: 0.5rem 1.25rem;
     font-size: 0.8rem;
-    color: rgba(#fff, 0.6);
-    background-color: rgba(#fff, 0.04);
+    color: #868e96;
+    background-color: #f8f9fa;
   }
 
-  &-diff {
+  &-preview-scroll {
     flex: 1 1 auto;
     min-height: 0;
+  }
+
+  &-preview {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 2.5rem 2rem 4rem;
+  }
+}
+
+/* GitHub's diff table: numbered rows, green and red lines, a bar where unchanged lines are folded. */
+.gh-diff {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font:
+    12px/20px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+
+  .gh-no {
+    width: 48px;
+    padding: 0 8px;
+    text-align: right;
+    color: #6e7781;
+    user-select: none;
+    vertical-align: top;
+  }
+
+  .gh-sign {
+    width: 18px;
+    text-align: center;
+    color: #6e7781;
+    user-select: none;
+    vertical-align: top;
+  }
+
+  .gh-text {
+    padding: 0 8px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  &.is-split .gh-text:nth-child(2) {
+    border-right: 1px solid #d0d7de;
+  }
+
+  tr.gh-add,
+  td.gh-add {
+    background-color: #e6ffec;
+
+    .gh-no {
+      background-color: #ccffd8;
+    }
+  }
+
+  tr.gh-del,
+  td.gh-del {
+    background-color: #ffebe9;
+
+    .gh-no {
+      background-color: #ffd7d5;
+    }
+  }
+
+  td.gh-no.gh-add {
+    background-color: #ccffd8;
+  }
+
+  td.gh-no.gh-del {
+    background-color: #ffd7d5;
+  }
+
+  tr.gh-gap td {
+    padding: 4px 12px;
+    background-color: #ddf4ff;
+    color: #57606a;
+  }
+}
+
+body.body--dark .gh-diff {
+  .gh-no,
+  .gh-sign {
+    color: #8b8b85;
+  }
+
+  &.is-split .gh-text:nth-child(2) {
+    border-color: #4a4a46;
+  }
+
+  tr.gh-add,
+  td.gh-add {
+    background-color: #1f3a2a;
+
+    .gh-no {
+      background-color: #264a33;
+    }
+  }
+
+  tr.gh-del,
+  td.gh-del {
+    background-color: #44262a;
+
+    .gh-no {
+      background-color: #5a2f34;
+    }
+  }
+
+  td.gh-no.gh-add {
+    background-color: #264a33;
+  }
+
+  td.gh-no.gh-del {
+    background-color: #5a2f34;
+  }
+
+  tr.gh-gap td {
+    background-color: #2f3b47;
+    color: #b5b5ae;
+  }
+}
+
+/* What changed, drawn on the page as Docmost does: green for new, red and struck for gone. */
+.history-preview {
+  .history-ins {
+    background-color: #d3f9d8;
+    border-left: 3px solid #2f9e44;
+    padding-left: 0.75rem;
+    margin: 0.5rem 0;
+  }
+
+  .history-del {
+    background-color: #ffe3e3;
+    border-left: 3px solid #e03131;
+    padding-left: 0.75rem;
+    margin: 0.5rem 0;
+    text-decoration: line-through;
+    opacity: 0.85;
+  }
+
+  .history-ins-word {
+    background-color: #b2f2bb;
+    text-decoration: none;
+    border-radius: 2px;
+  }
+
+  .history-del-word {
+    background-color: #ffc9c9;
+    text-decoration: line-through;
+    border-radius: 2px;
+  }
+}
+
+body.body--dark .page-history {
+  background-color: #2b2b29;
+  color: #e0ded9;
+
+  &-header,
+  &-sidebar,
+  &-main,
+  &-bar {
+    background-color: #2b2b29;
+    border-color: #4a4a46;
+  }
+
+  &-item:hover {
+    background-color: #323230;
+  }
+
+  &-item.is-selected {
+    background-color: #34414f;
+  }
+
+  &-item.is-compared:not(.is-selected),
+  &-same {
+    background-color: #323230;
+  }
+
+  &-author,
+  &-reason {
+    color: #adb5bd;
+  }
+
+  &-tabs {
+    background-color: #323230;
+
+    button {
+      color: #adb5bd;
+
+      &.is-active {
+        background-color: #4a4a46;
+        color: #fff;
+      }
+    }
+  }
+
+  .history-ins {
+    background-color: #1b3a22;
+  }
+
+  .history-del {
+    background-color: #4a1f1f;
+  }
+
+  .history-ins-word {
+    background-color: #2b5a35;
+  }
+
+  .history-del-word {
+    background-color: #6b2a2a;
   }
 }
 </style>

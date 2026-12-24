@@ -45,7 +45,10 @@ async function* keyset(
 }
 
 /** The same contract, over a list already in hand. */
-async function* fromList(ids: Iterable<string>, after: string | null): AsyncIterable<string[]> {
+export async function* fromList(
+  ids: Iterable<string>,
+  after: string | null
+): AsyncIterable<string[]> {
   const sorted = [...new Set(ids)].filter((id) => !after || id > after).sort()
   for (let i = 0; i < sorted.length; i += RECIPIENT_BATCH_SIZE) {
     yield sorted.slice(i, i + RECIPIENT_BATCH_SIZE)

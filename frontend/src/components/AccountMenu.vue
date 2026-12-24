@@ -1,19 +1,26 @@
 <template>
-  <w-btn class="account-avbtn ml-4" flat round dense>
-    <w-icon v-if="!userStore.authenticated || !userStore.hasAvatar" name="la:user-circle" />
-    <w-avatar v-else size="32px"><img :src="`/_user/current/avatar`" /></w-avatar>
-    <w-menu class="translucent-menu" auto-close>
-      <w-card flat style="width: 300px" :dark="false">
+  <!-- -> Docmost's: the account as a small round avatar, its initial where there is no picture -->
+  <w-btn class="account-avbtn header-icon-btn" flat round dense>
+    <w-avatar
+      v-if="!userStore.hasAvatar"
+      size="26px"
+      :color="avatarColorFor(userStore.id)"
+      text-color="white">
+      <span class="text-xs font-semibold">{{ initial }}</span>
+    </w-avatar>
+    <w-avatar v-else size="26px"><img :src="`/_user/current/avatar`" /></w-avatar>
+    <w-menu class="account-menu" auto-close>
+      <w-card flat style="width: 300px">
         <!--
           -> The two greys are pitched for the light menu and go muddy on the dark one, where the
              surface is nearly black: the name takes white and the address a light grey, keeping the
              same relationship between them -- the name reads first, the address supports it
         -->
         <w-card-section align="center">
-          <div class="text-subtitle1 text-grey-7 dark:text-white">{{ userStore.name }}</div>
-          <div class="text-caption text-grey-8 dark:text-grey-5">{{ userStore.email }}</div>
+          <div class="account-menu-name">{{ userStore.name }}</div>
+          <div class="account-menu-email">{{ userStore.email }}</div>
         </w-card-section>
-        <w-separator :dark="false" />
+        <w-separator />
         <w-card-actions align="center">
           <!--
             -> `.stop` keeps the menu open: it auto-closes on any click inside it, and the point of
@@ -24,25 +31,23 @@
             round
             dense
             :icon="appearanceIcon"
-            color="primary"
             :aria-label="appearanceTooltip"
             @click.stop="cycleAppearance">
             <w-tooltip>{{ appearanceTooltip }}</w-tooltip>
           </w-btn>
-          <w-separator vertical inset :dark="false" />
+          <w-separator vertical inset />
           <w-btn
             flat
             :label="t(`common.header.profile`)"
             icon="la:user-alt"
-            color="primary"
             to="/_profile"
             no-caps />
-          <w-separator vertical inset :dark="false" />
+          <w-separator vertical inset />
           <w-btn
             flat
             :label="t(`common.header.logout`)"
             icon="la:sign-out-alt"
-            color="red"
+            class="account-menu-logout"
             @click="userStore.logout()"
             no-caps />
         </w-card-actions>
@@ -58,11 +63,14 @@ import { useI18n } from 'vue-i18n'
 
 import { notify } from '@/composables/notify'
 import { apiErrorMessage } from '@/helpers/apiError'
+import { avatarColorFor } from '@/helpers/avatarColors'
 import { useUserStore } from '@/stores/user'
 
 // STORES
 
 const userStore = useUserStore()
+
+const initial = computed(() => (userStore.name || '?').trim().charAt(0).toUpperCase())
 
 // I18N
 
@@ -122,5 +130,67 @@ async function cycleAppearance() {
 //    `color`, which would outrank this rule
 .account-avbtn {
   color: rgba(255, 255, 255, 0.6);
+}
+
+// -> The menu as a flat sheet like the other popovers: page surface, hairline border, no glass
+.account-menu {
+  border-radius: 8px;
+  background-image: none !important;
+  backdrop-filter: none;
+  border: 1px solid #dee2e6;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.1) !important;
+
+  @at-root .body--light & {
+    background-color: #fff !important;
+  }
+  @at-root .body--dark & {
+    background-color: #2b2b29 !important;
+    border-color: #4a4a46;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.4) !important;
+  }
+
+  .account-menu-name {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .account-menu-email {
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: #868e96;
+  }
+
+  .w-separator {
+    background-color: #e9ecef;
+
+    @at-root .body--dark & {
+      background-color: #3a3a37;
+    }
+  }
+
+  .w-btn {
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #495057 !important;
+    background: none !important;
+    box-shadow: none !important;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.8) !important;
+    }
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.12) !important;
+    }
+  }
+
+  .w-btn.account-menu-logout {
+    color: #e03131 !important;
+
+    @at-root .body--dark & {
+      color: #ff8787 !important;
+    }
+  }
 }
 </style>

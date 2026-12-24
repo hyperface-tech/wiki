@@ -5,8 +5,10 @@ import { mayOnPage, unlockedFor, unpublishedFor } from './pages.ts'
 import {
   ANNOTATION_NOTE_MAX_LENGTH,
   ANNOTATIONS_MAX,
+  COMMENT_LABELS,
   COMMENT_MAX_LENGTH,
-  COMMENT_MIN_LENGTH
+  COMMENT_MIN_LENGTH,
+  COMMENT_REACTIONS
 } from '../models/comments.ts'
 import { takesComments } from '../models/feedback.ts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
@@ -612,6 +614,11 @@ async function routes(app: FastifyInstance) {
           mentionHandles: WIKI.models.comments.mentionedHandles(
             [comment.content, ...notes].join('\n')
           ),
+          linkedAuthorIds: await WIKI.models.comments.authorsOf(
+            WIKI.models.comments.linkedCommentIds(comment.content),
+            req.params.siteId,
+            comment.authorId
+          ),
           // -> A guest's name is what they typed; an account's is looked up when the event is sent
           ...(comment.authorId ? {} : { actorName: comment.authorName })
         }
@@ -619,6 +626,69 @@ async function routes(app: FastifyInstance) {
 
       reply.code(201)
       return comment
+    }
+  )
+
+  /**
+   * PREVIEW A COMMENT
+   */
+  // -> No route-level permissions: `read:comments` is a page rule, checked on the comment's page below.
+  app.get<{ Params: { siteId: string; commentId: string } }>(
+    '/sites/:siteId/comments/:commentId/preview',
+    {
+      config: {
+        scope: 'comments'
+      },
+      schema: {
+        summary: 'Preview a comment',
+        description:
+          'Who wrote a comment, when, the start of what it says, and the page it is on: what a link to it from another page is drawn with. Answers as reading the comments of that page would — `read:comments` on it, past its password, and only while it is live or the caller may see it otherwise — and 404 for a comment that was deleted.',
+        tags: ['Comments'],
+        params: commentIdParam,
+        response: {
+          200: {
+            description: 'The comment, in brief',
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              authorName: { type: 'string' },
+              createdAt: { type: 'string', format: 'date-time' },
+              excerpt: { type: 'string', description: 'The start of its text, on one line.' },
+              pageTitle: { type: 'string' },
+              path: { type: 'string' },
+              locale: { type: 'string' }
+            }
+          }
+        }
+      }
+    },
+    async (req, reply) => {
+      if (!WIKI.models.comments.usesBuiltIn(req.params.siteId)) {
+        return reply.notFound('This site does not use the built-in comments provider.')
+      }
+      const comment = await WIKI.models.comments.getWithPage(
+        req.params.commentId,
+        req.params.siteId
+      )
+      if (!comment || comment.deletedAt) {
+        return reply.notFound('This comment does not exist.')
+      }
+      const page = await requireBuiltInPage(req, reply, comment.pageId)
+      if (!page) {
+        return reply
+      }
+      if (!mayOnPage(req, 'read:comments', page)) {
+        return reply.forbidden('You are not allowed to read the comments of this page.')
+      }
+      return {
+        id: comment.id,
+        authorName: comment.authorName,
+        createdAt: comment.createdAt,
+        excerpt: WIKI.models.comments.excerptOf(comment.content, 200),
+        pageTitle: comment.title,
+        path: comment.path,
+        locale: comment.locale
+      }
     }
   )
 
@@ -701,7 +771,16 @@ async function routes(app: FastifyInstance) {
       const added = WIKI.models.comments
         .mentionedHandles(updated.content)
         .filter((handle) => !before.has(handle))
-      if (added.length > 0) {
+      // -> And likewise only the links it added
+      const linkedBefore = new Set(WIKI.models.comments.linkedCommentIds(comment.content))
+      const linkedAuthorIds = await WIKI.models.comments.authorsOf(
+        WIKI.models.comments
+          .linkedCommentIds(updated.content)
+          .filter((id) => !linkedBefore.has(id)),
+        req.params.siteId,
+        requestUserId(req)
+      )
+      if (added.length > 0 || linkedAuthorIds.length > 0) {
         await WIKI.models.notifications.emit('comment:edit', {
           siteId: req.params.siteId,
           actorId: requestUserId(req),
@@ -716,7 +795,8 @@ async function routes(app: FastifyInstance) {
             }),
             commentId: comment.id,
             excerpt: WIKI.models.comments.excerptOf(updated.content),
-            mentionHandles: added
+            mentionHandles: added,
+            linkedAuthorIds
           }
         })
       }
@@ -966,6 +1046,136 @@ async function routes(app: FastifyInstance) {
   )
 
   /**
+   * REACT TO A COMMENT
+   */
+  // -> No route-level permissions: `write:comments` is a page rule. See the note above.
+  app.put<{
+    Params: { siteId: string; commentId: string }
+    Body: { emoji: string; active: boolean }
+  }>(
+    '/sites/:siteId/comments/:commentId/reactions',
+    {
+      config: {
+        scope: 'comments'
+      },
+      schema: {
+        summary: 'React to a comment',
+        description:
+          'Adds the caller’s reaction with one emoji, or takes it back. Each person counts once per emoji, and doing either twice changes nothing.\n\nNeeds a signed-in account holding `write:comments` on the page: a guest has nothing to be counted once by, or to take a reaction back with.',
+        tags: ['Comments'],
+        params: commentIdParam,
+        body: {
+          type: 'object',
+          required: ['emoji', 'active'],
+          properties: {
+            emoji: { type: 'string', enum: [...COMMENT_REACTIONS] },
+            active: { type: 'boolean' }
+          }
+        },
+        response: {
+          200: {
+            description: 'Every reaction on the comment as it now stands',
+            type: 'array',
+            items: { $ref: 'CommentReaction#' }
+          }
+        }
+      }
+    },
+    async (req, reply) => {
+      const found = await requireComment(req, reply)
+      if (!found) {
+        return reply
+      }
+      const userId = requestUserId(req)
+      if (!userId || !mayOnPage(req, 'write:comments', found.page)) {
+        return reply.forbidden('Reacting to a comment needs an account allowed to comment here.')
+      }
+      const before = found.reactions.some(
+        (r) => r.emoji === req.body.emoji && r.users.some((u) => u.id === userId)
+      )
+      const reactions = await WIKI.models.comments.setReaction(
+        found.comment.id,
+        userId,
+        req.body.emoji,
+        req.body.active
+      )
+      if (before !== req.body.active) {
+        await audit(req, 'comment', req.body.active ? 'reactToComment' : 'unreactToComment', {
+          commentId: found.comment.id,
+          pageId: found.comment.pageId,
+          path: found.comment.path,
+          emoji: req.body.emoji
+        })
+      }
+      return reactions
+    }
+  )
+
+  /**
+   * LABEL A THREAD
+   */
+  // -> No route-level permissions: the three that matter here are page rules. See the note above.
+  app.put<{ Params: { siteId: string; commentId: string }; Body: { labels: string[] } }>(
+    '/sites/:siteId/comments/:commentId/labels',
+    {
+      config: {
+        scope: 'comments'
+      },
+      schema: {
+        summary: 'Label a comment thread',
+        description:
+          'Replaces what the thread is labelled as being about. Only a comment that starts a thread carries labels.\n\nIts author may (while they hold `write:comments` on the page), and so may whoever holds `review:pages` or `manage:comments` there — as for resolving an annotation, triaging what was said about a page is acting on it.',
+        tags: ['Comments'],
+        params: commentIdParam,
+        body: {
+          type: 'object',
+          required: ['labels'],
+          properties: {
+            labels: {
+              type: 'array',
+              maxItems: COMMENT_LABELS.length,
+              items: { type: 'string', enum: [...COMMENT_LABELS] }
+            }
+          }
+        },
+        response: {
+          200: {
+            description: 'The thread’s labels as they now stand',
+            type: 'array',
+            items: { type: 'string' }
+          }
+        }
+      }
+    },
+    async (req, reply) => {
+      const found = await requireComment(req, reply)
+      if (!found) {
+        return reply
+      }
+      const { comment, page } = found
+      if (comment.parentId) {
+        return reply.badRequest('Only a comment that starts a thread can be labelled.')
+      }
+      const userId = requestUserId(req)
+      const mayLabel =
+        mayOnPage(req, 'manage:comments', page) ||
+        mayOnPage(req, 'review:pages', page) ||
+        (userId !== null && comment.authorId === userId && mayOnPage(req, 'write:comments', page))
+      if (!mayLabel) {
+        return reply.forbidden('You are not allowed to label this thread.')
+      }
+      const labels = await WIKI.models.comments.setLabels(comment.id, req.body.labels)
+      await audit(req, 'comment', 'setCommentLabels', {
+        commentId: comment.id,
+        pageId: comment.pageId,
+        path: comment.path,
+        isOwn: isAuthor(req, comment.authorId)
+      })
+      return labels
+    }
+  )
+
+  /**
    * DELETE AN ANNOTATION
    */
   // -> No route-level permissions: the three that matter here are page rules. See the note above.
@@ -1106,14 +1316,15 @@ async function routes(app: FastifyInstance) {
  * @returns The page, or null once it has sent the reply itself
  */
 async function requireBuiltInPage(
-  req: FastifyRequest<{ Params: { siteId: string; pageId: string } }>,
-  reply: FastifyReply
+  req: FastifyRequest<{ Params: { siteId: string; pageId?: string } }>,
+  reply: FastifyReply,
+  pageId = req.params.pageId ?? ''
 ) {
   if (!WIKI.models.comments.usesBuiltIn(req.params.siteId)) {
     reply.notFound('This site does not use the built-in comments provider.')
     return null
   }
-  const row = await WIKI.models.comments.pageRef(req.params.siteId, req.params.pageId)
+  const row = await WIKI.models.comments.pageRef(req.params.siteId, pageId)
   if (!row) {
     reply.notFound('This page does not exist.')
     return null
@@ -1165,6 +1376,47 @@ function passwordSatisfied(
  *
  * @returns The comment, or null once it has sent the reply itself
  */
+/**
+ * A comment the caller may see, with the page it is on as a rule reference and its reactions: what
+ * acting on somebody else's comment (reacting, labelling) starts from. Answers 404 for a placeholder,
+ * which there is nothing left of to act on, and for a comment the caller may not read at all.
+ */
+async function requireComment(
+  req: FastifyRequest<{ Params: { siteId: string; commentId: string } }>,
+  reply: FastifyReply
+) {
+  if (!WIKI.models.comments.usesBuiltIn(req.params.siteId)) {
+    reply.notFound('This site does not use the built-in comments provider.')
+    return null
+  }
+  const comment = await WIKI.models.comments.getWithPage(req.params.commentId, req.params.siteId)
+  if (!comment || comment.deletedAt) {
+    reply.notFound('This comment does not exist.')
+    return null
+  }
+  const page = {
+    siteId: req.params.siteId,
+    path: comment.path,
+    locale: comment.locale,
+    tags: comment.tags ?? []
+  }
+  if (
+    !passwordSatisfied(req, reply, {
+      ...page,
+      id: comment.pageId,
+      isProtected: comment.isProtected
+    })
+  ) {
+    return null
+  }
+  if (!mayOnPage(req, 'read:comments', page)) {
+    reply.notFound('This comment does not exist.')
+    return null
+  }
+  const reactions = (await WIKI.models.comments.reactionsFor([comment.id])).get(comment.id) ?? []
+  return { comment, page, reactions }
+}
+
 async function requireWritableComment(
   req: FastifyRequest<{ Params: { siteId: string; commentId: string } }>,
   reply: FastifyReply,

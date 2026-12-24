@@ -695,7 +695,7 @@ class Sites {
       hostname: '*',
       isEnabled: true,
       config: {
-        title: 'Default Site',
+        title: 'Hyperface Docs',
         description: '',
         company: '',
         contentLicense: '',

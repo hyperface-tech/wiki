@@ -6,9 +6,7 @@
     -->
     <div class="flex flex-wrap items-center gap-1" v-if="pageStore.tags?.length > 0">
       <w-chip
-        square
-        color="secondary"
-        text-color="white"
+        class="page-tag-chip"
         dense
         :clickable="!props.edit"
         :removable="props.edit"
@@ -16,7 +14,7 @@
         @remove="removeTag(tag)"
         v-for="tag of pageStore.tags"
         :key="`tag-` + tag">
-        <w-icon class="me-1" name="la:hashtag" size="14px" />
+        <w-icon class="me-1 opacity-60" name="la:hashtag" size="12px" />
         <span class="text-caption">{{ tag }}</span>
       </w-chip>
     </div>
@@ -32,6 +30,8 @@
       :options="sortedTags"
       dense
       options-dense
+      menu-class="page-tag-menu"
+      :menu-up="props.menuUp"
       use-input
       create
       multiple
@@ -61,6 +61,11 @@ import { parseTypedTags } from '@/helpers/tags'
 
 const props = defineProps({
   edit: {
+    type: Boolean,
+    default: false
+  },
+  /** Opens the suggestions above the field, for the one at the foot of the editor. */
+  menuUp: {
     type: Boolean,
     default: false
   }
@@ -200,3 +205,87 @@ function removeTag(tag) {
   pageStore.tags = pageStore.tags.filter((t) => t !== tag)
 }
 </script>
+
+<style lang="scss">
+/* -> A soft pill rather than a filled block: tags are metadata, not the loudest thing in the column */
+.page-tag-chip.w-chip {
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 999px;
+  background-color: #fff;
+  color: #334155;
+
+  @at-root .body--dark & {
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.8);
+  }
+}
+
+/*
+  The list of suggestions, as a plain raised panel: a hairline, a soft shadow, rows that tint under the
+  pointer, and the tag's own # in front of each -- rather than the control's relief and lit selection.
+*/
+.w-select-menu.page-tag-menu {
+  padding: 4px;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+
+  @at-root .body--dark & {
+    border-color: #4a4a46;
+    background: #323230;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.5);
+  }
+
+  .w-select-list {
+    gap: 1px;
+    max-height: 240px;
+  }
+
+  .w-select-option {
+    min-height: 30px;
+    padding: 2px 10px;
+    border-radius: 5px;
+    box-shadow: none;
+    font-size: 13px;
+    font-weight: 400;
+
+    &::before {
+      content: '#';
+      margin-right: 8px;
+      color: #adb5bd;
+    }
+
+    > span {
+      flex: 1;
+    }
+  }
+
+  .w-select-option--active,
+  .w-select-option--active[aria-selected='true'] {
+    background: #f1f3f5;
+    box-shadow: none;
+
+    @at-root .body--dark & {
+      background: rgb(255 255 255 / 0.1);
+    }
+  }
+
+  .w-select-option--keyboard {
+    outline: 0;
+  }
+
+  .w-select-option[aria-selected='true'] {
+    background: #e7f5ff;
+    box-shadow: none;
+    color: #1971c2;
+    font-weight: 500;
+
+    @at-root .body--dark & {
+      background: rgb(77 171 247 / 0.16);
+      color: #74c0fc;
+    }
+  }
+}
+</style>

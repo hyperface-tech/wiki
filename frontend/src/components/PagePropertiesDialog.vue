@@ -14,8 +14,9 @@
         <w-separator dark v-if="idx < quickaccess.length - 1" />
       </template>
     </div>
-    <w-toolbar class="bg-primary text-white flex">
-      <div class="text-subtitle2">{{ t('editor.props.pageProperties') }}</div>
+    <w-toolbar class="page-props-toolbar flex">
+      <w-icon name="tabler:adjustments-horizontal" size="18px" />
+      <div class="page-props-title">{{ t('editor.props.pageProperties') }}</div>
       <w-space />
       <!--
         The edit lock, applied at once rather than with the next save -- see `pageSetEditLock`. Shown
@@ -30,8 +31,7 @@
             dense
             flat
             rounded
-            color="white"
-            :icon="pageStore.isEditLocked ? `la:lock` : `la:lock-open`"
+            :icon="pageStore.isEditLocked ? `tabler:lock` : `tabler:lock-open`"
             :aria-label="editLockTooltip"
             :disabled="!mayManagePage"
             :loading="state.editLockBusy"
@@ -45,12 +45,11 @@
         dense
         flat
         rounded
-        color="white"
-        icon="la:question-circle"
+        icon="tabler:help-circle"
         :href="siteStore.docsBase + `/guide/page-properties`"
         target="_blank"
         type="a" />
-      <w-btn icon="la:times" dense flat @click="siteStore.sideDialogShown = false" />
+      <w-btn icon="tabler:x" dense flat @click="siteStore.sideDialogShown = false" />
     </w-toolbar>
     <w-scroll-area
       ref="scrollArea"
@@ -145,9 +144,7 @@
           bordered>
           <w-item v-for="(rule, idx) of lifecycleRules" :key="rule.id ?? rule.key">
             <w-item-section>
-              <w-item-label
-                ><strong>{{ rule.name }}</strong></w-item-label
-              >
+              <w-item-label><strong>{{ rule.name }}</strong></w-item-label>
               <w-item-label caption>{{ triggerSummary(rule) }}</w-item-label>
               <w-item-label v-if="removalSummary(rule)" caption>
                 {{ removalSummary(rule) }}
@@ -182,7 +179,7 @@
           icon="la:plus"
           no-caps
           unelevated
-          color="secondary"
+          color="primary"
           @click="newLifecycleRule">
           <w-tooltip>{{ t('editor.props.lifecycleRuleAddHint') }}</w-tooltip>
         </w-btn>
@@ -305,9 +302,7 @@
           <w-item v-for="rel of pageStore.relations" :key="`rel-id-` + rel.id">
             <w-item-section side><w-icon :name="rel.icon" /></w-item-section>
             <w-item-section>
-              <w-item-label
-                ><strong>{{ rel.label }}</strong></w-item-label
-              >
+              <w-item-label><strong>{{ rel.label }}</strong></w-item-label>
               <w-item-label caption>{{ rel.caption }}</w-item-label>
             </w-item-section>
             <w-item-section side>
@@ -329,7 +324,7 @@
           icon="la:plus"
           no-caps
           unelevated
-          color="secondary"
+          color="primary"
           @click="newRelation">
           <w-tooltip>{{ t('editor.props.relationAddHint') }}</w-tooltip>
         </w-btn>
@@ -344,7 +339,7 @@
           icon="la:language"
           no-caps
           unelevated
-          color="secondary"
+          color="primary"
           @click="state.showLocaleRelationsDialog = true">
           <w-tooltip>{{ t('editor.props.localeRelationsHint') }}</w-tooltip>
         </w-btn>
@@ -389,7 +384,7 @@
           icon="la:js-square"
           no-caps
           unelevated
-          color="secondary"
+          color="primary"
           @click="editScripts(`jsLoad`)">
           <w-tooltip>{{ t('editor.props.jsLoadHint') }}</w-tooltip>
         </w-btn>
@@ -400,7 +395,7 @@
           icon="la:js-square"
           no-caps
           unelevated
-          color="secondary"
+          color="primary"
           @click="editScripts(`jsUnload`)">
           <w-tooltip>{{ t('editor.props.jsUnloadHint') }}</w-tooltip>
         </w-btn>
@@ -413,7 +408,7 @@
           icon="la:css3-alt"
           no-caps
           unelevated
-          color="secondary"
+          color="primary"
           @click="editScripts(`styles`)">
           <w-tooltip>{{ t('editor.props.stylesHint') }}</w-tooltip>
         </w-btn>
@@ -1095,6 +1090,63 @@ onMounted(() => {
   .w-section-header {
     margin: -16px -16px 10px;
     padding-top: 16px;
+  }
+}
+
+/*
+  Docmost's panel: a plain toolbar with a hairline under it and quiet section headings, in place of
+  the blue bar and the washed, underlined headings the rest of the app still uses.
+*/
+.page-properties-dialog {
+  > .page-props-toolbar {
+    gap: 0.5rem;
+    background-color: #fff;
+    color: #212529;
+    border-bottom: 1px solid #dee2e6;
+    box-shadow: none;
+  }
+
+  .page-props-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .w-section-header {
+    padding-bottom: 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #868e96;
+    background: none;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  .alt-card {
+    background-color: #f8f9fa;
+    box-shadow: none;
+    border-color: #e9ecef;
+  }
+
+  @at-root body.body--dark & {
+    > .page-props-toolbar {
+      background-color: #262624;
+      color: #e0ded9;
+      border-color: #4a4a46;
+    }
+
+    .w-section-header {
+      color: #adb5bd;
+    }
+
+    .alt-card {
+      background-color: #2b2b29;
+      border-color: #4a4a46;
+    }
   }
 }
 </style>

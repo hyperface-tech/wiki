@@ -5,7 +5,7 @@
     shorter than the header proper, so the two read as a bar and a drawer under it rather than as
     two headers.
   -->
-  <w-toolbar :style="{ height: row ? `52px` : `64px` }" v-if="siteStore.features.search">
+  <w-toolbar :style="{ height: row ? `52px` : `44px` }" v-if="siteStore.features.search">
     <!--
       The positioning context for the panel below, and the width it matches. The toolbar cannot be
       it: the panel would then span the toolbar's padding as well, and with no positioned ancestor
@@ -14,7 +14,9 @@
       Full toolbar height rather than just the field's, with the field centred inside it, so that
       `top: 100%` on the panel lands on the bottom edge of the header instead of 12px above it.
     -->
-    <div class="header-search relative flex h-full min-w-0 flex-1 flex-col justify-center">
+    <div
+      ref="root"
+      class="header-search relative flex h-full min-w-0 flex-1 flex-col justify-center">
       <div
         class="header-search-field"
         :class="{ 'is-focused': state.searchIsFocused, 'header-search-field--row': row }">
@@ -36,15 +38,6 @@
           :placeholder="t('common.header.search')"
           :aria-label="t('common.header.search')"
           autocomplete="off"
-          role="combobox"
-          aria-autocomplete="list"
-          :aria-expanded="suggestionsAreShown"
-          :aria-controls="suggestionsAreShown ? suggestionsId : undefined"
-          :aria-activedescendant="
-            suggestionsAreShown && state.activeIndex >= 0
-              ? `${suggestionsId}-${state.activeIndex}`
-              : undefined
-          "
           @keydown="onSearchKeydown"
           @focus="state.searchIsFocused = true"
           @blur="checkSearchFocus" />
@@ -78,49 +71,23 @@
           @click="searchField.focus()">
           Ctrl+K
         </span>
-        <span
-          v-else-if="
-            state.searchIsFocused &&
-            siteStore.search &&
-            siteStore.search !== siteStore.searchLastQuery
-          "
-          class="header-search-kbd">
-          Press Enter
-        </span>
       </div>
 
-      <div class="searchpanel" ref="searchPanel" v-if="searchPanelIsShown">
+      <div
+        class="searchpanel"
+        :class="{ 'is-results': resultsAreShown }"
+        ref="searchPanel"
+        v-if="searchPanelIsShown">
         <!--
-          Pages whose title or path matches what has been typed, in place of the tags and the tips
-          while there are any: the panel is a dropdown under a text field, and one that kept growing
-          as the reader typed would push the suggestions down out of reach.
-
-          Real links, so that a middle click opens one in a new tab. `mousedown.prevent` keeps the
-          press from blurring the input, which would close the panel before the click lands.
+          What has been typed, answered here rather than on a page of its own: the results, with the
+          filters a reader can change and that are kept for next time. The tags and tips below are for
+          an empty field.
         -->
-        <template v-if="suggestionsAreShown">
-          <div class="searchpanel-header">{{ t('common.header.searchSuggestions') }}</div>
-          <div :id="suggestionsId" class="searchpanel-suggestions" role="listbox">
-            <router-link
-              v-for="(item, idx) of state.suggestions"
-              :key="item.id"
-              :id="`${suggestionsId}-${idx}`"
-              :to="pageUrl(item)"
-              class="searchpanel-suggestion"
-              :class="{ 'is-active': idx === state.activeIndex }"
-              role="option"
-              :aria-selected="idx === state.activeIndex"
-              @mousedown.prevent
-              @mouseenter="state.activeIndex = idx"
-              @click="closeAfterNavigation">
-              <w-icon class="searchpanel-suggestion-icon" :name="item.icon || DEFAULT_PAGE_ICON" />
-              <span class="searchpanel-suggestion-text">
-                <span class="searchpanel-suggestion-title">{{ item.title }}</span>
-                <span class="searchpanel-suggestion-path">{{ pageUrl(item) }}</span>
-              </span>
-            </router-link>
-          </div>
-        </template>
+        <search-results
+          v-if="resultsAreShown"
+          ref="results"
+          :query="siteStore.search"
+          @navigate="closeAfterNavigation" />
         <template v-else-if="siteStore.tagsLoaded && siteStore.tags.length > 0">
           <div class="searchpanel-header">
             <span>{{ t('common.header.searchPopularTags') }}</span>
@@ -152,7 +119,7 @@
             </w-chip>
           </div>
         </template>
-        <template v-if="!suggestionsAreShown">
+        <template v-if="!resultsAreShown">
           <div class="searchpanel-header">{{ t('common.header.searchOperators') }}</div>
           <!--
             The operators are syntax, not prose, so they stay as typed and reach the translated
@@ -186,19 +153,12 @@
 
 <script setup>
 import { useI18n } from 'vue-i18n'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 
-import { DEFAULT_PAGE_ICON } from '@/stores/page'
+import SearchResults from '@/components/SearchResults.vue'
 import { useSiteStore } from '@/stores/site'
 
-import { debounce } from 'es-toolkit/function'
-
-/** Characters typed before pages are suggested. One matches nearly every title on the wiki. */
-const SUGGEST_MIN_LENGTH = 2
-const SUGGEST_LIMIT = 8
-/** Long enough that a word typed at speed is one request, short enough not to read as lag. */
-const SUGGEST_DEBOUNCE_MS = 150
 /** Tags offered in the empty panel. The rest are one click away in the tag browser. */
 const POPULAR_TAGS_LIMIT = 20
 
@@ -231,18 +191,12 @@ const { t } = useI18n()
 // DATA
 
 const state = reactive({
-  searchIsFocused: false,
-  suggestions: [],
-  /** The suggestion the arrow keys are on, or -1 for the field itself. */
-  activeIndex: -1,
-  /** Escape put the suggestions away. Typing anything brings them back. */
-  suggestionsDismissed: false
+  /** Whether the panel is up: the field has focus, or the reader is working in the panel under it. */
+  searchIsFocused: false
 })
 
-const suggestionsId = useId()
-/** The suggestion request in flight, aborted when a newer one replaces it. */
-let suggestAbort = null
-
+const root = ref(null)
+const results = ref(null)
 const searchPanel = ref(null)
 const searchField = ref(null)
 
@@ -255,34 +209,8 @@ const searchPanelIsShown = computed(() => {
   )
 })
 
-/**
- * What the suggestions are asked about: the words of the query, without what only means something to
- * the full search -- `#tags`, `-excluded` and `!excluded` words, and the quote, prefix and OR operators.
- *
- * Empty while the field is not focused, so that a query put in the field by the search page's own URL
- * asks for nothing, and so that focusing the field again asks afresh.
- */
-const suggestionQuery = computed(() => {
-  if (!state.searchIsFocused) {
-    return ''
-  }
-  const query = siteStore.search
-    .replace(/[",|]/g, ' ')
-    .split(/\s+/)
-    .filter((word) => word && !/^[#!-]/.test(word))
-    .map((word) => word.replaceAll('*', ''))
-    .filter(Boolean)
-    .join(' ')
-  return query.length >= SUGGEST_MIN_LENGTH ? query : ''
-})
-
-/*
-  The previous list stays up while the next one loads, rather than the panel flickering back to the
-  tags and tips on every keystroke. It is only dropped when there is nothing left to ask about.
-*/
-const suggestionsAreShown = computed(() => {
-  return searchPanelIsShown.value && !state.suggestionsDismissed && state.suggestions.length > 0
-})
+/** Whether the panel is answering what was typed, rather than offering tags and tips. */
+const resultsAreShown = computed(() => searchPanelIsShown.value && siteStore.search.trim() !== '')
 
 /** The most used tags, ties broken by name -- the same order as the tag browser's popularity sort. */
 const popularTags = computed(() => {
@@ -300,24 +228,6 @@ watch(searchPanelIsShown, (newValue) => {
   }
 })
 
-watch(suggestionQuery, (query) => {
-  if (query) {
-    loadSuggestions(query)
-  } else {
-    loadSuggestions.cancel()
-    suggestAbort?.abort()
-    state.suggestions = []
-    state.activeIndex = -1
-  }
-})
-
-watch(
-  () => siteStore.search,
-  () => {
-    state.suggestionsDismissed = false
-  }
-)
-
 // METHODS
 
 /*
@@ -327,6 +237,11 @@ watch(
   is worse than the key doing nothing.
 */
 function handleKeyPress(ev) {
+  if (ev.key === 'Escape' && state.searchIsFocused) {
+    state.searchIsFocused = false
+    searchField.value?.blur()
+    return
+  }
   if (siteStore.features.search && !siteStore.overlayIsShown) {
     if (ev.ctrlKey && ev.key === 'k') {
       ev.preventDefault()
@@ -335,111 +250,54 @@ function handleKeyPress(ev) {
   }
 }
 
-const loadSuggestions = debounce(async (query) => {
-  suggestAbort?.abort()
-  const controller = new AbortController()
-  suggestAbort = controller
-  try {
-    const resp = await API_CLIENT.get(`sites/${siteStore.id}/pages/suggest`, {
-      searchParams: { query, locale: siteStore.readerLocale, limit: SUGGEST_LIMIT },
-      signal: controller.signal
-    }).json()
-    if (suggestAbort === controller) {
-      state.suggestions = resp?.results ?? []
-      state.activeIndex = -1
-    }
-  } catch {
-    // -> Superseded, or failed. Either way there is nothing to suggest, and the full search is still
-    //    one Enter away -- a failure here is not worth an error over the reader's typing.
-    if (suggestAbort === controller) {
-      state.suggestions = []
-      state.activeIndex = -1
-    }
-  }
-}, SUGGEST_DEBOUNCE_MS)
-
-/** Where a suggestion leads: the page's address in its own locale, as on the search page. */
-function pageUrl(item) {
-  return `${siteStore.localeUrlPrefix(item.locale)}/${item.path}`
-}
-
 /**
- * The arrow keys move through the suggestions, and Enter opens the one they are on -- or runs the full
- * search when they are on none, which is what Enter always did.
- *
- * Down from the last suggestion goes back to the field, and Up from the field to the last suggestion,
- * so there is always a way back to plain typing. Keydown rather than keyup so that the arrows can stop
- * the caret moving, and so that Enter can be ignored mid-composition: an IME commits with Enter, and
- * that keypress is not a search.
+ * While results are up the arrow keys and Enter belong to them. Keydown rather than keyup so the
+ * arrows can stop the caret moving, and so Enter can be ignored mid-composition: an IME commits with
+ * Enter, and that keypress is not a search.
  */
 function onSearchKeydown(ev) {
-  if (ev.isComposing) {
+  if (ev.isComposing || !resultsAreShown.value) {
     return
   }
-  const count = suggestionsAreShown.value ? state.suggestions.length : 0
-  switch (ev.key) {
-    case 'ArrowDown':
-      if (count > 0) {
-        ev.preventDefault()
-        state.activeIndex = state.activeIndex >= count - 1 ? -1 : state.activeIndex + 1
-      }
-      break
-    case 'ArrowUp':
-      if (count > 0) {
-        ev.preventDefault()
-        state.activeIndex = state.activeIndex < 0 ? count - 1 : state.activeIndex - 1
-      }
-      break
-    case 'Escape':
-      if (count > 0) {
-        ev.preventDefault()
-        state.suggestionsDismissed = true
-        state.activeIndex = -1
-      }
-      break
-    case 'Enter':
-      if (count > 0 && state.activeIndex >= 0) {
-        ev.preventDefault()
-        router.push(pageUrl(state.suggestions[state.activeIndex]))
-        closeAfterNavigation()
-      } else {
-        onSearchEnter()
-      }
-      break
+  if (results.value?.handleKey(ev)) {
+    ev.preventDefault()
   }
 }
 
 /**
- * Empty the field and let go of it once a suggestion has been followed: what was typed was a way of
+ * Empty the field and let go of it once a result has been followed: what was typed was a way of
  * finding that page, not a query to come back to.
- *
- * Not for a click that opens the link somewhere else -- a modifier key means a new tab or window, and
- * the reader is still here with the list in front of them.
  */
-function closeAfterNavigation(ev) {
-  if (ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) {
-    return
-  }
+function closeAfterNavigation() {
   siteStore.search = ''
-  state.suggestions = []
-  state.activeIndex = -1
+  state.searchIsFocused = false
   searchField.value?.blur()
 }
 
-function onSearchEnter() {
-  if (!siteStore.search) {
-    return
-  }
-  if (route.path === '/_search') {
-    router.replace({ path: '/_search', query: { q: siteStore.search } })
-  } else {
-    siteStore.searchIsLoading = true
-    router.push({ path: '/_search', query: { q: siteStore.search } })
+/**
+ * Focus leaving the field does not put the panel away, because the reader may be going into it -- a
+ * filter, a result -- and a press on a part of the panel that takes no focus sends it nowhere at all.
+ * Leaving for some other control does (Tab out), and so does a press outside: see `onPointerDown`.
+ */
+function checkSearchFocus(ev) {
+  const next = ev.relatedTarget
+  if (next && !root.value?.contains(next) && !isPopup(next)) {
+    state.searchIsFocused = false
   }
 }
 
-function checkSearchFocus(ev) {
-  if (!searchPanel.value?.contains(ev.relatedTarget)) {
+/** The menus the panel's selects open are teleported to the body, outside it but part of it. */
+function isPopup(el) {
+  return Boolean(el?.closest?.('.w-menu, [role="listbox"]'))
+}
+
+function onPointerDown(ev) {
+  // -> A press while a menu is open lands on its click-away layer, which belongs to the panel
+  //    too: it is how the reader dismisses the menu, not a press outside
+  if (document.querySelector('.w-menu')) {
+    return
+  }
+  if (state.searchIsFocused && !root.value?.contains(ev.target) && !isPopup(ev.target)) {
     state.searchIsFocused = false
   }
 }
@@ -479,16 +337,16 @@ function addTag(tag) {
 onMounted(() => {
   if (!import.meta.env.SSR) {
     window.addEventListener('keydown', handleKeyPress)
+    document.addEventListener('pointerdown', onPointerDown)
   }
   if (route.path.startsWith('/_search')) {
     searchField.value.focus()
   }
 })
 onBeforeUnmount(() => {
-  loadSuggestions.cancel()
-  suggestAbort?.abort()
   if (!import.meta.env.SSR) {
     window.removeEventListener('keydown', handleKeyPress)
+    document.removeEventListener('pointerdown', onPointerDown)
   }
 })
 
@@ -626,23 +484,43 @@ $searchpanel-header-gap: 0.15rem;
   left: 0;
   right: 0;
   z-index: 10;
-  background-color: rgba(0, 0, 0, 0.7);
-  border-radius: 0 0 12px 12px;
-  color: #fff;
-  padding: 0.5rem 1rem 1rem;
-  backdrop-filter: blur(7px) saturate(180%);
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.2),
-    0 1px 1px rgba(0, 0, 0, 0.14),
-    0 2px 1px -1px rgba(0, 0, 0, 0.12);
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid #dee2e6;
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+
+  /*
+    A flat sheet in the page's own colours, as the rest of the interface is: no glass wash over
+    whatever is behind, hairlines for rules, and the same surface whether it holds tags and tips or
+    results.
+  */
+  @at-root .body--light & {
+    background-color: #fff;
+    color: #212529;
+  }
+  @at-root .body--dark & {
+    background-color: #262624;
+    border-color: #3a3a37;
+    color: #ececed;
+  }
 
   &-header {
-    font-weight: 500;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    color: #868e96;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-bottom: 1px solid #e9ecef;
     padding: 0 0 $searchpanel-header-gap 0;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.625rem;
     display: flex;
     align-items: center;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.5);
+      border-bottom-color: #3a3a37;
+    }
 
     /*
       View All sits ON the rule rather than above it: it gives back the title's bottom gap and squares
@@ -680,7 +558,11 @@ $searchpanel-header-gap: 0.15rem;
       bottom: 0;
       left: calc(50% - 0.5px);
       width: 1px;
-      background-color: rgba(255, 255, 255, 0.15);
+      background-color: #e9ecef;
+
+      @at-root .body--dark & {
+        background-color: #3a3a37;
+      }
     }
 
     /* Below 2000px the tips stack, and the separator has nothing left to separate. */
@@ -698,59 +580,18 @@ $searchpanel-header-gap: 0.15rem;
     line-height: 1.4;
   }
 
-  &-suggestions {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
   /*
-    Pulled out by its own padding so that the highlight reaches the panel's gutter while the icons
-    stay in line with the heading above them. One highlight for the pointer and the arrow keys alike:
-    hovering moves `activeIndex`, so the two can never point at different rows.
+    With results it is a flat sheet in the page's own colours, and wider than the field: the field is
+    only as wide as the header leaves it, and a result with a trail and an excerpt needs more. Centred
+    on the field, and no wider than the window.
   */
-  &-suggestion {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin: 0 -0.5rem;
-    padding: 0.35rem 0.5rem;
-    border-radius: 6px;
-    color: inherit;
-    text-decoration: none;
-
-    &.is-active {
-      background-color: rgba(255, 255, 255, 0.12);
-    }
-
-    &-icon {
-      flex-shrink: 0;
-      font-size: 20px;
-      opacity: 0.8;
-    }
-
-    &-text {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-
-    &-title,
-    &-path {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      line-height: 1.3;
-    }
-
-    &-title {
-      font-size: 0.875rem;
-    }
-
-    &-path {
-      font-size: 0.75rem;
-      opacity: 0.6;
-    }
+  &.is-results {
+    left: 50%;
+    right: auto;
+    width: min(720px, 94vw);
+    padding: 0;
+    overflow: hidden;
+    transform: translateX(-50%);
   }
 
   /*
@@ -760,7 +601,58 @@ $searchpanel-header-gap: 0.15rem;
     read on white, and even the heading shade is dim at this size.
   */
   code {
-    color: var(--color-primary-lighter);
+    padding: 1px 5px;
+    border-radius: 4px;
+    background-color: #f1f3f5;
+    color: #1971c2;
+    font-size: 0.85em;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1);
+      color: #74c0fc;
+    }
+  }
+
+  /* The popular tags as the page's own tag tiles: grey, square-ish, no colour wash */
+  .w-chip {
+    border: 0;
+    border-radius: 6px;
+    background-color: #f1f3f5 !important;
+    color: #495057 !important;
+    font-weight: 500;
+    transition: background-color 0.15s;
+
+    &:hover {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+    }
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1) !important;
+      color: rgb(255 255 255 / 0.8) !important;
+
+      &:hover {
+        background-color: rgb(77 171 247 / 0.18) !important;
+        color: #74c0fc !important;
+      }
+    }
+  }
+
+  /* View all tags: a quiet text button on the rule, not a filled tab */
+  .acrylic-btn {
+    background: none !important;
+    color: #868e96 !important;
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+
+    &:hover {
+      color: #1971c2 !important;
+    }
+
+    @at-root .body--dark &:hover {
+      color: #74c0fc !important;
+    }
   }
 }
 </style>

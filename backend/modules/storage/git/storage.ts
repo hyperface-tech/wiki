@@ -827,6 +827,123 @@ async function changedPaths(repo: Repo, from: string, to: string): Promise<DiffE
   return entries
 }
 
+/** A root README the site takes its home page from, rather than a page of that name. */
+function isHomeReadme(target: StorageTarget, folder: string[], fileName: string): boolean {
+  return (
+    folder.length === 0 &&
+    Boolean(readmeExtension(fileName)) &&
+    WIKI.models.storage.mapReadmeToHomeFor(target.siteId)
+  )
+}
+
+/** Who a pull acts as when it moves or deletes a page: the sync's author, holding everything. */
+function systemActor(actorId: string) {
+  return { id: actorId, groupIds: [], permissions: ['manage:system'] }
+}
+
+/**
+ * The page a file in the repository is, or null for an asset, a path outside this site's tree, or a
+ * root README standing in for the home page (which is the home page by setting, not by its name).
+ *
+ * A page is filed under its editor's extension and addressed without one, so the stem is looked up
+ * and only counts as the page if the page's own stored file name is this one -- `readme.pdf` is not
+ * the markdown page `readme`.
+ */
+async function pageFiledAt(
+  target: StorageTarget,
+  segments: string[]
+): Promise<{ id: string } | null> {
+  const stored = WIKI.models.storage.parseStoredPath(target.siteId, segments)
+  if (!stored) {
+    return null
+  }
+  const rest = [...stored.segments]
+  const fileName = rest.pop()!
+  if (isHomeReadme(target, rest, fileName)) {
+    return null
+  }
+  const ext = path.extname(fileName).replace(/^\./, '').toLowerCase()
+  const stem = fileName.slice(0, fileName.length - (ext ? ext.length + 1 : 0))
+  if (!stem) {
+    return null
+  }
+  const folderPath = await WIKI.models.tree.folderPathAsFiled({
+    siteId: target.siteId,
+    locale: stored.locale,
+    path: rest.join('/')
+  })
+  const entry = await WIKI.models.tree.getEntryAt({
+    siteId: target.siteId,
+    locale: stored.locale,
+    parentPath: folderPath || null,
+    fileName: stem
+  })
+  if (entry?.type !== 'page') {
+    return null
+  }
+  return (await WIKI.models.pages.storageFileNameOf(entry.id)) === fileName
+    ? { id: entry.id }
+    : null
+}
+
+/**
+ * Follow a file the repository renamed by MOVING the page it was, rather than deleting it and
+ * creating another at the new name -- which is what keeps everything the wiki holds about the page
+ * and the repository does not: its comments and their threads, history, owners, ratings, links.
+ * The import that follows then finds the page already at its new path and updates it in place.
+ *
+ * Only for a page renamed to a page in the same format: a README taking over the home page, a
+ * changed extension (which may make the file an attachment, or another editor's page) or a
+ * destination the wiki already has a page at is left to the delete-and-import it was before.
+ *
+ * @returns Whether the page was moved, in which case the old path is not to be deleted
+ */
+async function followRename(
+  target: StorageTarget,
+  from: string[],
+  to: string[],
+  actorId: string
+): Promise<boolean> {
+  const fromName = from[from.length - 1]
+  const toName = to[to.length - 1]
+  if (path.extname(fromName).toLowerCase() !== path.extname(toName).toLowerCase()) {
+    return false
+  }
+  const destination = WIKI.models.storage.parseStoredPath(target.siteId, to)
+  if (!destination) {
+    return false
+  }
+  const rest = [...destination.segments]
+  const fileName = rest.pop()!
+  if (isHomeReadme(target, rest, fileName)) {
+    return false
+  }
+  const page = await pageFiledAt(target, from)
+  if (!page) {
+    return false
+  }
+  const ext = path.extname(fileName)
+  const newPath = [...rest, fileName.slice(0, fileName.length - ext.length)].join('/')
+  try {
+    // -> In the import's scope: the repository already holds the file at its new name, so the move
+    //    is not queued back to it, and a page locked against edits still follows its file
+    const moved = await WIKI.models.storage.importingFrom(target, () =>
+      WIKI.models.pages.movePage(
+        target.siteId,
+        page.id,
+        { path: newPath, locale: destination.locale },
+        systemActor(actorId)
+      )
+    )
+    return Boolean(moved)
+  } catch (err: any) {
+    WIKI.logger.warn(
+      `(STORAGE/GIT) Could not move ${from.join('/')} to ${to.join('/')}, deleting and importing it instead: ${err.message}`
+    )
+    return false
+  }
+}
+
 /**
  * Take a path the repository no longer has out of the wiki.
  *
@@ -858,9 +975,6 @@ async function removeFromWiki(
     locale: stored.locale,
     path: rest.join('/')
   })
-  const ext = path.extname(fileName).replace(/^\./, '').toLowerCase()
-  const stem = fileName.slice(0, fileName.length - (ext ? ext.length + 1 : 0))
-
   // -> A root README is the home page, when the home page is in the format that README is: one in
   //    another format is filed under another name, and the README that went was never it. No asset is
   //    ever named `README` either — an asset's name is lowercase — so there is nothing else for it to
@@ -883,24 +997,10 @@ async function removeFromWiki(
     return 'page'
   }
 
-  if (stem) {
-    const asPage = await WIKI.models.tree.getEntryAt({
-      siteId: target.siteId,
-      locale: stored.locale,
-      parentPath: folderPath || null,
-      fileName: stem
-    })
-    if (
-      asPage?.type === 'page' &&
-      (await WIKI.models.pages.storageFileNameOf(asPage.id)) === fileName
-    ) {
-      await WIKI.models.pages.deletePage(target.siteId, asPage.id, {
-        id: actorId,
-        groupIds: [],
-        permissions: ['manage:system']
-      })
-      return 'page'
-    }
+  const asPage = await pageFiledAt(target, segments)
+  if (asPage) {
+    await WIKI.models.pages.deletePage(target.siteId, asPage.id, systemActor(actorId))
+    return 'page'
   }
 
   const asAsset = await WIKI.models.tree.getEntryAt({
@@ -1476,8 +1576,9 @@ async function commitUntracked(
  * Apply what the remote changed to the wiki.
  *
  * A file that arrived or changed is imported with the repository winning; one that went is deleted. A
- * rename is both, in that order, which is what moves a page rather than losing its history to a
- * delete and a create.
+ * renamed page is moved first (`followRename`), so the import updates the same page at its new path
+ * and keeps its comments and history; any other rename is an import of the new path and a deletion
+ * of the old one.
  *
  * @param held Paths the wiki changed while the sync ran. The wiki's version is the newer one, and the
  *   next sync publishes it over the remote's, so the remote's is not applied over it in the meantime.
@@ -1504,7 +1605,11 @@ async function applyIncoming(
       removals.push(change.segments)
       continue
     }
-    if (change.status === 'R' && change.previousSegments) {
+    if (
+      change.status === 'R' &&
+      change.previousSegments &&
+      !(await followRename(target, change.previousSegments, change.segments, actorId))
+    ) {
       removals.push(change.previousSegments)
     }
     files.push({

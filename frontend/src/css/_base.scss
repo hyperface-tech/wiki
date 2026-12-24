@@ -61,22 +61,22 @@ body::-webkit-scrollbar-thumb {
 }
 
 .bg-dark-6 {
-  background-color: #070a0d;
+  background-color: #262624;
 }
 .bg-dark-5 {
-  background-color: #0d1117;
+  background-color: #2b2b29;
 }
 .bg-dark-4 {
-  background-color: #161b22;
+  background-color: #323230;
 }
 .bg-dark-3 {
-  background-color: #1e232a;
+  background-color: #3a3a37;
 }
 .bg-dark-2 {
-  background-color: #292f39;
+  background-color: #4a4a46;
 }
 .bg-dark-1 {
-  background-color: #343b48;
+  background-color: #5c5c57;
 }
 
 // ------------------------------------------------------------------
@@ -226,21 +226,22 @@ body::-webkit-scrollbar-thumb {
 .card-header {
   display: flex;
   align-items: center;
-  font-weight: 500;
-  font-size: 0.9rem;
-  background-color: theme.$dark-3;
-  background-image: radial-gradient(at bottom right, theme.$dark-3, theme.$dark-5);
-  color: #fff;
+  font-weight: 600;
+  font-size: 15px;
+  background-image: none;
+  box-shadow: none;
 
   @at-root .body--light & {
-    border-bottom: 1px solid theme.$dark-3;
-    box-shadow: 0 1px 0 0 theme.$dark-6;
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #e9ecef;
+    color: #212529;
   }
   // -> After the light rule, so that on a dark surface in light mode (see `tailwind.css`) it wins
   @at-root .body--dark &,
     .w-dark-surface & {
-    border-bottom: 1px solid #000;
-    box-shadow: 0 1px 0 0 color.adjust(theme.$dark-3, $lightness: 2%);
+    background-color: #2b2b29;
+    border-bottom: 1px solid #3a3a37;
+    color: #fff;
   }
 }
 
@@ -323,37 +324,72 @@ body::-webkit-scrollbar-thumb {
 // DROPDOWN MENUS
 // ------------------------------------------------------------------
 
-// A gradient rather than one flat translucency: glassy at the top, fully opaque from halfway down.
-//
-// The flat version read well over a pale page and poorly over a dark or busy one, where whatever sat
-// behind the menu showed through its text. Keeping the original alpha at the very top preserves the
-// glass effect where the menu meets its trigger, and everything below the midpoint gets a solid
-// surface to sit on -- which is where a menu's content actually is.
-//
-// The last stop carries on to the bottom edge, so a taller menu stays opaque rather than fading back
-// out; only the position where it becomes solid is proportional.
+// A flat sheet like the other popovers: the surface colour, a hairline border and a soft shadow.
+// `background-image: none` and the colour with `!important` because WMenu paints its own surface
+// with a utility class; the panel inside stays transparent for the same reason.
 .translucent-menu {
-  backdrop-filter: blur(10px) saturate(180%);
+  border-radius: 8px;
+  background-image: none !important;
+  backdrop-filter: none;
+  border: 1px solid #dee2e6;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.1) !important;
 
-  // `background-color: transparent` is load-bearing: WMenu paints an OPAQUE surface of its own with
-  // a `bg-[…]` utility, and the flat rule this replaces worked by overriding that colour outright. A
-  // gradient is a background IMAGE, which composites over that colour rather than replacing it -- so
-  // on its own it changed nothing at all, the top included. Clearing the colour makes the gradient the
-  // only background layer, which is what lets the top be translucent.
   @at-root .body--light & {
-    background-color: transparent;
-    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.8) 0%, #fff 50%);
+    background-color: #fff !important;
   }
   @at-root .body--dark & {
-    background-color: transparent;
-    background-image: linear-gradient(to bottom, rgba(theme.$dark, 0.7) 0%, theme.$dark 50%);
+    background-color: #2b2b29 !important;
+    border-color: #4a4a46;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.4) !important;
   }
 
-  // The panel inside has to let the blur through. `!important` because WCard sets its background
-  // with a utility class; both spellings are listed while q-card and w-card coexist.
   > .q-card,
   > .w-card {
     background-color: transparent !important;
+  }
+
+  .w-item {
+    border-radius: 6px;
+    font-size: 13.5px;
+  }
+
+  // -> Menu rows carry a small quiet tile, not the big white one the lists use
+  .w-item {
+    min-height: 36px;
+    padding-block: 3px;
+  }
+
+  .w-item-section--avatar {
+    min-width: 0;
+    padding-inline-end: 10px;
+  }
+
+  .blueprint-icon {
+    width: 28px !important;
+    height: 28px !important;
+    min-height: 0 !important;
+    border-radius: 6px;
+    box-shadow: none !important;
+    background-color: #f1f3f5 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1) !important;
+    }
+
+    .w-icon {
+      font-size: 18px !important;
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .w-separator {
+    @at-root .body--light & {
+      background-color: #e9ecef;
+    }
+    @at-root .body--dark & {
+      background-color: #3a3a37;
+    }
   }
 }
 
@@ -386,5 +422,469 @@ body::-webkit-scrollbar-thumb {
 .loading-darker {
   .q-loading__backdrop {
     opacity: 0.75;
+  }
+}
+
+/* -> A warm charcoal header in dark mode rather than the theme's black, to sit with the dark palette */
+body.body--dark:not(.body--header-light) {
+  --q-header: #262624;
+}
+
+
+// The controls of a flat form: action row, icon tiles, fields, segmented controls, switches. Shared by
+// dialogs and by the full-screen editors that are forms (`.editor-feedback`).
+@mixin flat-form-controls {
+  // -> The action row closes the card with a hairline
+  .w-card-actions {
+    border-top: 1px solid #e9ecef;
+    background: none !important;
+    box-shadow: none !important;
+
+    @at-root .body--dark & {
+      border-top-color: #3a3a37;
+    }
+  }
+
+  // -> Icon tiles beside fields: a quiet square rather than a white one
+  .w-item-section--avatar > *,
+  .blueprint-icon {
+    border-radius: 8px;
+    box-shadow: none !important;
+    background-color: #f1f3f5 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.08) !important;
+    }
+  }
+
+  // -> Plain fields: a hairline, the surface colour, a blue edge on focus
+  .w-field,
+  .w-field * {
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+
+  .w-field * {
+    background-color: transparent !important;
+  }
+
+  .w-field {
+    border: 1px solid #dee2e6 !important;
+    border-radius: 6px;
+    background-color: #fff !important;
+    font-size: 13px;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46 !important;
+      background-color: #262624 !important;
+    }
+
+    &:focus-within {
+      border-color: #339af0 !important;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25) !important;
+    }
+  }
+
+  // -> Segmented controls: one bordered strip, a blue wash on the chosen side
+  .w-btn-toggle {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    box-shadow: none !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+
+    .w-btn-toggle__segment {
+      min-height: 32px;
+      border-radius: 0;
+      background: none !important;
+      box-shadow: none !important;
+      color: inherit !important;
+      font-size: 13px;
+      font-weight: 500;
+
+      & + .w-btn-toggle__segment {
+        border-left: 1px solid #dee2e6;
+
+        @at-root .body--dark & {
+          border-left-color: #4a4a46;
+        }
+      }
+
+      &[aria-checked='true'] {
+        background-color: #e7f5ff !important;
+        color: #1971c2 !important;
+
+        @at-root .body--dark & {
+          background-color: rgb(77 171 247 / 0.16) !important;
+          color: #74c0fc !important;
+        }
+      }
+    }
+  }
+
+  .w-toggle,
+  .w-toggle * {
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+}
+
+// ------------------------------------------------------------------
+// DIALOG PANELS -- flat, as the pages behind them
+// ------------------------------------------------------------------
+
+.w-dialog-panel:not(.w-dark-surface) {
+  border-radius: 10px;
+  border: 1px solid #dee2e6;
+
+  @at-root .body--dark & {
+    border-color: #4a4a46;
+  }
+
+  > .w-card {
+    box-shadow: none !important;
+
+    @at-root .body--light & {
+      background-color: #fff !important;
+    }
+    @at-root .body--dark & {
+      background-color: #262624 !important;
+    }
+  }
+
+  .card-header {
+    border-radius: 10px 10px 0 0;
+  }
+
+  @include flat-form-controls;
+}
+
+// ------------------------------------------------------------------
+// FULL-SCREEN FORMS (the feedback board editor) -- flat
+// ------------------------------------------------------------------
+
+.editor-feedback {
+  @at-root .body--light & {
+    background-color: #fff !important;
+  }
+  @at-root .body--dark & {
+    background-color: #262624 !important;
+  }
+
+  @include flat-form-controls;
+
+  // -> Section cards: a hairline box, a plain heading over a rule
+  .w-card {
+    border-radius: 10px;
+    box-shadow: none !important;
+    background: none !important;
+    border: 1px solid #dee2e6;
+
+    @at-root .body--dark & {
+      border-color: #3a3a37;
+    }
+  }
+
+  .w-section-header {
+    margin: 0;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e9ecef;
+    background: none !important;
+    color: inherit !important;
+    font-size: 15px;
+    font-weight: 600;
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+    }
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  // -> The notice: a quiet blue wash, not a shouting banner
+  .editor-feedback-note {
+    border-radius: 8px;
+    background-color: #e7f5ff !important;
+    color: #1971c2 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(77 171 247 / 0.14) !important;
+      color: #74c0fc !important;
+    }
+  }
+}
+
+// ------------------------------------------------------------------
+// BUTTONS -- one flat look everywhere, as on the page view
+// ------------------------------------------------------------------
+//
+// WBtn ships Material's: capitals, a raised shadow, a pressed-in "push" ledge, a glossy overlay and
+// 3px corners. The flat pages restyled those away one screen at a time; this states it once. Unlayered,
+// with `!important` where the component sets the property inline or in its own scoped sheet.
+// `round` buttons keep their size and shape: their box is em-based and sized from the font.
+
+.w-btn {
+  text-transform: none !important;
+  letter-spacing: 0;
+  font-weight: 500;
+  box-shadow: none !important;
+  text-shadow: none !important;
+
+  // -> The ledge and the gloss
+  &.w-push::before {
+    display: none;
+  }
+
+  &.w-push:active {
+    transform: none;
+  }
+
+  &.w-glossy {
+    background-image: none !important;
+  }
+
+  &:not(.rounded-full):not(.corner-btn) {
+    font-size: 13px;
+  }
+
+  &.rounded-\[3px\],
+  &.rounded-\[7px\] {
+    border-radius: 6px !important;
+  }
+
+  // -> The pressed state: a step darker, not a drop
+  &:active {
+    filter: brightness(0.95);
+  }
+
+  // -> An outlined button: a hairline like the fields', the label in the text colour
+  &.border {
+    border-color: #dee2e6;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+  }
+}
+
+.w-btn-group {
+  box-shadow: none !important;
+  gap: 8px;
+
+  .w-btn {
+    border-radius: 6px !important;
+  }
+}
+
+// -> Segmented controls: the raised ledge off here too
+.w-btn-toggle {
+  box-shadow: none !important;
+
+  .w-push::before,
+  .w-btn-toggle__segment::before {
+    display: none;
+  }
+}
+
+// ------------------------------------------------------------------
+// SWITCHES -- flat everywhere: a grey track that turns blue, a plain white knob
+// ------------------------------------------------------------------
+//
+// WToggle draws a recessed channel with a status-coloured pin and a tick or cross on it. Here that is
+// one flat switch: no glow, no marks, and the state read from the track colour and where the knob sits.
+
+.w-toggle {
+  .w-toggle__glow-clip,
+  .w-toggle__mark,
+  .w-toggle__mark-shadow {
+    display: none !important;
+  }
+
+  .w-toggle__track {
+    box-shadow: none !important;
+    background: #ced4da !important;
+    transition: background-color 0.15s var(--ease-standard);
+
+    @at-root .body--dark &,
+    .w-dark-surface & {
+      background: rgb(255 255 255 / 0.2) !important;
+    }
+  }
+
+  &[aria-checked='true'] .w-toggle__track {
+    background: #1c7ed6 !important;
+  }
+
+  .w-toggle__knob {
+    background: #fff !important;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25) !important;
+  }
+
+  &[aria-disabled='true'] .w-toggle__track,
+  &:disabled .w-toggle__track {
+    opacity: 0.5;
+  }
+}
+
+// ------------------------------------------------------------------
+// BUTTONS, refined -- one calm control: 14px labels, 16px icons, soft states, a clear focus ring
+// ------------------------------------------------------------------
+
+.w-btn {
+  transition:
+    background-color 0.15s var(--ease-standard),
+    border-color 0.15s var(--ease-standard),
+    box-shadow 0.15s var(--ease-standard),
+    filter 0.15s var(--ease-standard),
+    transform 0.1s var(--ease-standard),
+    opacity 0.15s var(--ease-standard);
+
+  &:not(.rounded-full):not(.corner-btn) {
+    gap: 0;
+    font-size: 14px;
+    padding-inline: 14px !important;
+
+    // -> The icon and the label sit 6px apart, the icon at the label's own scale
+    .w-icon {
+      font-size: 16px !important;
+    }
+
+    .inline-flex {
+      gap: 6px;
+    }
+  }
+
+  // -> Icon-only round buttons: a square 32px target with an 18px glyph
+  &.rounded-full:not(.corner-btn) .w-icon {
+    font-size: 18px !important;
+  }
+
+  // -> Filled: a step darker on hover and on press, never brighter
+  &[style*='background-color']:hover {
+    filter: brightness(0.92);
+  }
+
+  &[style*='background-color']:active {
+    filter: brightness(0.86);
+  }
+
+  // -> Flat and outlined: a soft grey wash on hover, a deeper one on press
+  &:not([style*='background-color']):hover {
+    background-color: rgb(128 128 128 / 0.12);
+  }
+
+  &:not([style*='background-color']):active {
+    background-color: rgb(128 128 128 / 0.2);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #339af0;
+    outline-offset: 2px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+    filter: none;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-btn:active {
+    transform: none;
+  }
+}
+
+// ------------------------------------------------------------------
+// SELECT DROPDOWNS AND THEIR CHIPS -- flat everywhere
+// ------------------------------------------------------------------
+//
+// The menu a WSelect opens is teleported to the body, so it is styled by its own class. A hairline
+// panel, quiet options with a tint under the pointer, the chosen one a blue wash with its tick; and the
+// values a multiple or chip select holds are grey tiles, not faint pills.
+
+.w-select-menu {
+  padding: 4px;
+  border-radius: 8px;
+  background-image: none !important;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14) !important;
+
+  @at-root .body--light & {
+    background-color: #fff !important;
+    color: #212529;
+    border: 1px solid #dee2e6;
+  }
+  @at-root .body--dark & {
+    background-color: #2b2b29 !important;
+    color: #ececed;
+    border: 1px solid #4a4a46;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.5) !important;
+  }
+
+  .w-select-list {
+    gap: 1px;
+  }
+
+  .w-select-option {
+    min-height: 34px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 6px;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 400;
+
+    &.w-select-option--active {
+      background-color: #f1f3f5 !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.07) !important;
+      }
+    }
+
+    &.w-select-option--keyboard {
+      outline: none !important;
+    }
+
+    &[aria-selected='true'] {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+      font-weight: 500;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.16) !important;
+        color: #74c0fc !important;
+      }
+    }
+  }
+}
+
+.w-select .w-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 13px !important;
+  line-height: 18px !important;
+
+  @at-root .body--light & {
+    background-color: #f1f3f5 !important;
+    color: #495057;
+  }
+  @at-root .body--dark & {
+    background-color: rgb(255 255 255 / 0.1) !important;
+    color: rgb(255 255 255 / 0.85);
   }
 }

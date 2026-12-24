@@ -484,7 +484,22 @@ const nodes = {
   },
 
   text(state, node) {
-    state.text(node.text, !state.inAutolink)
+    const escape = !state.inAutolink
+    /*
+      Subscript and superscript end at the first unescaped space -- `~a b~` is not subscript at all --
+      so a space inside either is written escaped. Through `write`, since `text` would escape the
+      backslash itself.
+    */
+    if (node.marks.some((mark) => mark.type.name === 'sub' || mark.type.name === 'sup')) {
+      node.text.split(' ').forEach((part, idx) => {
+        if (idx > 0) {
+          state.write('\\ ')
+        }
+        state.text(part, escape)
+      })
+      return
+    }
+    state.text(node.text, escape)
   }
 }
 

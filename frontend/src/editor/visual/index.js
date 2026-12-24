@@ -11,7 +11,7 @@ import { collabPlugins, collabRedo, collabUndo, seedIfEmpty } from './collab'
 import { buildInputRules, buildKeymap, taskCheckboxes } from './commands'
 import { keepSelectionOnFocus } from './focus'
 import { imageBar } from './images'
-import { linkBar, linkTrigger } from './links'
+import { linkBar, linkPaste, linkTrigger } from './links'
 import { createNodeViews } from './nodeviews'
 import { createParser } from './parse'
 import { schema } from './schema'
@@ -101,6 +101,8 @@ export function createVisualEditor({
     }),
     // -> `[[` opens the link picker -- see `links.js`
     linkTrigger({ onTrigger: () => context.insertLinkFromBrackets() }),
+    // -> An address pasted over selected text links it -- see `links.js`
+    linkPaste(),
     buildInputRules(),
     keymap(buildKeymap({ collab: isCollab })),
     gapCursor(),

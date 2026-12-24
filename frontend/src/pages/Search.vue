@@ -48,9 +48,7 @@
                   :name="item.icon"
                   :color="item.value === state.params.orderBy ? `primary` : ``" />
               </w-item-section>
-              <w-item-section
-                ><w-item-label>{{ item.label }}</w-item-label></w-item-section
-              >
+              <w-item-section><w-item-label>{{ item.label }}</w-item-label></w-item-section>
               <w-item-section v-if="item.value === state.params.orderBy" side>
                 <w-icon
                   :name="
@@ -75,6 +73,7 @@
               </template>
             </w-input>
             <w-select
+              menu-class="search-results-menu"
               class="mt-2"
               v-model="state.selectedTags"
               :options="tags"
@@ -106,6 +105,7 @@
             <!-- q-icon(name='la:user-edit', size='xs') -->
             <!-- -> Nothing to choose between on a site with one locale, where every result is in it -->
             <w-select
+              menu-class="search-results-menu"
               v-if="hasMultipleLocales"
               class="mt-2"
               v-model="state.params.filterLocale"
@@ -122,6 +122,7 @@
               <template #prepend><w-icon name="la:language" size="xs" /></template>
             </w-select>
             <w-select
+              menu-class="search-results-menu"
               class="mt-2"
               v-model="state.params.filterEditor"
               emit-value
@@ -130,16 +131,6 @@
               :aria-label="t(`search.filterEditor`)"
               :options="editors">
               <template #prepend><w-icon name="la:pen-nib" size="xs" /></template>
-            </w-select>
-            <w-select
-              class="mt-2"
-              v-model="state.params.filterPublishState"
-              emit-value
-              map-options
-              dense
-              :aria-label="t(`search.filterPublishState`)"
-              :options="publishStates">
-              <template #prepend><w-icon name="la:traffic-light" size="xs" /></template>
             </w-select>
           </div>
         </div>
@@ -165,9 +156,7 @@
               v-if="siteStore.search && siteStore.searchLastQuery">
               <strong>{{ siteStore.searchLastQuery }}</strong>
             </i18n-t>
-            <span v-else
-              ><em>{{ t('search.emptyQuery') }}</em></span
-            >
+            <span v-else><em>{{ t('search.emptyQuery') }}</em></span>
           </div>
           <w-list class="layout-search-results" separator>
             <w-item v-for="item of state.results" clickable :to="pageUrl(item)">
@@ -305,7 +294,6 @@ const state = reactive({
     */
     filterLocale: siteStore.defaultLocaleFilter ? [siteStore.defaultLocaleFilter] : [],
     filterEditor: '',
-    filterPublishState: '',
     orderBy: 'relevancy',
     orderByDirection: 'desc'
   },
@@ -367,15 +355,6 @@ const editors = computed(() => [
   { label: t('search.editorAny'), value: '' },
   ...siteStore.activeEditors.map((id) => ({ label: t(`admin.editors.${id}Name`), value: id }))
 ])
-
-const publishStates = computed(() => {
-  return [
-    { label: t('search.publishStateAny'), value: '' },
-    { label: t('search.publishStateDraft'), value: 'draft' },
-    { label: t('search.publishStatePublished'), value: 'published' },
-    { label: t('search.publishStateScheduled'), value: 'scheduled' }
-  ]
-})
 
 /**
  * The tags offered by the filter, alphabetically.
@@ -461,8 +440,7 @@ async function performSearch() {
   const filters = {
     ...(state.params.filterPath ? { path: state.params.filterPath } : {}),
     ...(queryTags.length > 0 ? { tags: queryTags.join(',') } : {}),
-    ...(state.params.filterEditor ? { editor: state.params.filterEditor } : {}),
-    ...(state.params.filterPublishState ? { publishState: state.params.filterPublishState } : {})
+    ...(state.params.filterEditor ? { editor: state.params.filterEditor } : {})
   }
 
   // -> Nothing to go on: the empty state says as much, and asking the server would answer with the
@@ -946,6 +924,273 @@ $card-gutter-max: 1199.98px;
         justify-content: flex-start;
       }
     }
+  }
+}
+
+/*
+  Flat, as the rest of the app now is: the page's own background rather than a dark backdrop with a
+  floating card, hairlines instead of shadows, quiet rows for the sort choices, and results that are a
+  list of titles and excerpts rather than a stack of panels. Declared last so it replaces what the card
+  above set, and the narrow-screen rules (which only move things around) keep working.
+*/
+.layout-search {
+  @at-root .body--light & {
+    background-color: #fff;
+  }
+  @at-root .body--dark & {
+    background-color: #262624;
+  }
+
+  &:before,
+  &:after {
+    display: none;
+  }
+
+  &-card {
+    margin: 0 auto;
+    width: 100%;
+    max-width: none;
+    min-height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+
+    @at-root .body--light & {
+      background-color: #fff;
+    }
+    @at-root .body--dark & {
+      background-color: #262624;
+    }
+  }
+
+  &-sd {
+    flex: 0 0 260px;
+    border-radius: 0;
+    padding: 16px 12px;
+
+    @at-root .body--light & {
+      background-color: #f8f9fa;
+      border-right: 1px solid #e9ecef;
+      box-shadow: none;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29;
+      border-right: 1px solid #3a3a37;
+      box-shadow: none;
+    }
+
+    .section-header {
+      padding: 8px 8px 6px;
+      border: 0;
+      background: none !important;
+      color: #868e96 !important;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+
+      @at-root .body--dark & {
+        color: rgb(255 255 255 / 0.5) !important;
+      }
+
+      &:not(:first-child) {
+        margin-top: 12px;
+      }
+    }
+
+    .w-list .w-item {
+      min-height: 34px;
+      margin-bottom: 2px;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: background-color 0.15s var(--ease-standard);
+
+      &:hover {
+        background-color: rgb(0 0 0 / 0.05);
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.08);
+        }
+      }
+
+      &.is-active {
+        background: #e7f5ff;
+        color: #1971c2;
+        font-weight: 500;
+
+        @at-root .body--dark & {
+          background: rgb(77 171 247 / 0.16);
+          color: #74c0fc;
+        }
+
+        .w-icon,
+        iconify-icon {
+          color: inherit;
+        }
+      }
+    }
+
+    // -> Plain fields: a hairline and the surface colour, no relief
+    .w-field,
+    .w-input,
+    .w-select {
+      box-shadow: none !important;
+      border-radius: 6px;
+    }
+
+    .w-field,
+    .w-field * {
+      box-shadow: none !important;
+      background-image: none !important;
+    }
+
+    .w-field * {
+      background-color: transparent !important;
+    }
+
+    .w-field {
+      border: 1px solid #dee2e6 !important;
+      background-color: #fff !important;
+
+      @at-root .body--dark & {
+        border-color: #4a4a46 !important;
+        background-color: #262624 !important;
+      }
+    }
+  }
+
+  .w-page {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 960px;
+    margin-inline: auto;
+    padding: 20px 32px 32px;
+    border-left: 0 !important;
+
+    // -> The section title: plain and large, over a hairline, as the inbox's
+    .section-header {
+      align-items: baseline;
+      margin: 0 0 8px;
+      padding: 0 0 12px;
+      border-bottom: 1px solid #e9ecef;
+      background: none !important;
+      color: inherit !important;
+      font-size: 20px;
+      font-weight: 600;
+
+      @at-root .body--dark & {
+        border-bottom-color: #3a3a37;
+      }
+
+      .text-caption {
+        color: #868e96;
+        font-size: 13px;
+        font-weight: 400;
+      }
+    }
+  }
+
+  &-results {
+    > .w-item {
+      align-items: flex-start;
+      padding: 14px 10px;
+      border-radius: 8px;
+      transition: background-color 0.15s var(--ease-standard);
+
+      &:hover {
+        background-color: #f8f9fa;
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.05);
+        }
+      }
+    }
+
+    // -> Result separators are hairlines, lighter than the section's
+    &.w-list--separator > .w-item + .w-item,
+    > .w-item + .w-item {
+      border-top: 1px solid #f1f3f5;
+
+      @at-root .body--dark & {
+        border-top-color: #323230;
+      }
+    }
+
+    // -> The page icon as the sidebar draws it: the text colour on a quiet grey tile
+    .w-avatar {
+      background-color: #f1f3f5 !important;
+      color: inherit !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.1) !important;
+        color: inherit !important;
+      }
+    }
+
+    .w-item-label:first-child {
+      color: inherit !important;
+    }
+
+    .w-item-label:first-child {
+      font-size: 15px;
+      font-weight: 600;
+    }
+  }
+
+  // -> Tags as the page's own tag tiles: grey, square-ish, no colour wash
+  &-itemtags > span {
+    border: 0;
+    border-radius: 6px;
+    background-color: #f1f3f5;
+    color: #495057;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1);
+      color: rgb(255 255 255 / 0.8);
+    }
+  }
+}
+
+/* The filter fields at the size and weight of the header search panel's, with its focus edge. */
+.layout-search-sd {
+  .w-field {
+    min-height: 32px !important;
+    font-size: 13px;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+
+    &:hover {
+      border-color: #adb5bd !important;
+
+      @at-root .body--dark & {
+        border-color: #6b6b66 !important;
+      }
+    }
+
+    &:focus-within {
+      border-color: #339af0 !important;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25) !important;
+    }
+
+    input,
+    .w-select-trigger {
+      font-size: 13px;
+    }
+
+    ::placeholder {
+      color: #868e96;
+      opacity: 1;
+    }
+
+    .w-icon,
+    .w-select-chevron {
+      color: #868e96;
+    }
+  }
+
+  .w-select-trigger {
+    min-height: 30px;
+    font-weight: 400;
   }
 }
 

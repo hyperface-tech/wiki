@@ -7,16 +7,6 @@
     -->
     <w-header class="card-header">
       <w-toolbar class="glossary-hdr-title" dark>
-        <!-- -> Below 900px the list and the term take turns; this is the way back to the list -->
-        <w-btn
-          v-if="!isWide && !state.listOpen"
-          class="mr-2"
-          icon="la:arrow-left"
-          color="white"
-          dense
-          flat
-          :aria-label="t(`glossary.backToList`)"
-          @click="showList" />
         <w-icon name="img:/_assets/icons/ultraviolet-parchment.svg" left size="md" />
         <span>{{ t('glossary.title') }}</span>
       </w-toolbar>
@@ -96,482 +86,490 @@
     </w-header>
 
     <!-- ----------------------------------------------------- -->
-    <!-- LIST -->
+    <!-- THE LIST: every term, with all its details -->
     <!-- ----------------------------------------------------- -->
-    <!--
-      Never an overlaying drawer (`overlay-below` 0): that mode is `position: fixed` and sends its scrim
-      to <body> under the dialog, so inside this overlay it covered the header and could not be
-      dismissed. Below 900px the list and the panel take turns instead, the list spanning the full
-      width while it is the one showing -- `glossary-sidebar--full`.
-    -->
-    <w-drawer
-      class="glossary-sidebar"
-      :class="{ 'glossary-sidebar--full': !isWide }"
-      :model-value="isWide || state.listOpen"
-      :width="320"
-      :overlay-below="0">
-      <div class="glossary-sidebar-inner">
-        <div class="glossary-sidebar-tools">
-          <w-btn-toggle
-            class="glossary-grouping"
-            v-model="state.grouping"
-            depth
-            no-caps
-            toggle-color="primary"
-            :options="groupingOptions"
-            :aria-label="t(`glossary.grouping`)" />
-        </div>
-        <w-scroll-area class="glossary-sidebar-list">
-          <div class="p-4 text-grey-6 text-body2" v-if="state.forbidden">
-            {{ t('glossary.forbidden') }}
+    <w-page-container>
+      <w-page class="glossary-main">
+        <div class="glossary-list-view">
+          <div class="glossary-list-bar">
+            <w-btn-toggle
+              class="glossary-grouping"
+              v-model="state.grouping"
+              push
+              no-caps
+              toggle-color="primary"
+              :options="groupingOptions"
+              :aria-label="t(`glossary.grouping`)" />
+            <span class="glossary-count">{{ filteredTerms.length }}</span>
           </div>
-          <div class="p-4 text-grey-6 text-body2" v-else-if="state.loadFailed">
+
+          <div class="glossary-note" v-if="state.forbidden">{{ t('glossary.forbidden') }}</div>
+          <div class="glossary-note" v-else-if="state.loadFailed">
             {{ t('glossary.loadFailed') }}
           </div>
-          <div class="p-4 text-grey-6 text-body2" v-else-if="isListEmpty">
-            {{ state.terms.length < 1 ? t('glossary.empty') : t('glossary.noMatch') }}
+          <div class="glossary-empty" v-else-if="isListEmpty">
+            <w-icon name="img:/_assets/icons/ultraviolet-parchment.svg" size="64px" />
+            <div class="text-body1 text-grey-7 mt-4">
+              {{ state.terms.length < 1 ? t('glossary.empty') : t('glossary.noMatch') }}
+            </div>
+            <w-btn
+              v-if="canManage && state.terms.length < 1"
+              class="glossary-empty-cta"
+              flat
+              no-caps
+              icon="la:plus"
+              :label="t(`glossary.newTerm`)"
+              @click="newTerm" />
           </div>
-          <w-list v-else dense padding>
-            <template v-for="group of groups" :key="group.key">
-              <w-item-label class="glossary-group" header :data-group="group.key">
-                {{ group.label }}
-              </w-item-label>
-              <w-item
-                v-for="term of group.terms"
-                :key="term.id"
-                clickable
-                :active="term.id === state.selectedId"
-                active-class="glossary-term-active"
-                @click="selectTerm(term.id)">
-                <w-item-section>
-                  <w-item-label class="truncate">{{ term.term }}</w-item-label>
-                  <w-item-label v-if="term.expansion" caption class="truncate">
-                    {{ term.expansion }}
-                  </w-item-label>
-                </w-item-section>
-              </w-item>
+
+          <ul v-else class="glossary-cards">
+            <template v-for="row of pageRows" :key="row.term.id">
+              <li v-if="row.heading" class="glossary-card-heading" :data-group="row.groupKey">
+                {{ row.heading }}
+              </li>
+              <li
+                class="glossary-card"
+                :class="{ 'is-focus': state.focusId === row.term.id }"
+                :data-term-id="row.term.id">
+                <div class="glossary-card-head">
+                  <div class="min-w-0 flex-1">
+                    <h3 class="glossary-card-name">{{ row.term.term }}</h3>
+                    <div v-if="row.term.expansion" class="glossary-card-expansion">
+                      {{ row.term.expansion }}
+                    </div>
+                  </div>
+                  <template v-if="canManage">
+                    <w-btn
+                      class="glossary-icon-btn"
+                      flat
+                      dense
+                      icon="la:pen"
+                      :aria-label="t(`common.actions.edit`)"
+                      @click="editTerm(row.term)">
+                      <w-tooltip>{{ t('common.actions.edit') }}</w-tooltip>
+                    </w-btn>
+                    <w-btn
+                      class="glossary-icon-btn is-danger"
+                      flat
+                      dense
+                      icon="la:trash"
+                      :aria-label="t(`common.actions.delete`)"
+                      @click="deleteTerm(row.term)">
+                      <w-tooltip>{{ t('common.actions.delete') }}</w-tooltip>
+                    </w-btn>
+                  </template>
+                </div>
+
+                <!--
+                  -> Safe to hand to v-html: `renderers/glossary.js` renders with raw HTML disabled, and
+                     nothing stored is HTML. See `renderers/comment.js`, where that is the whole boundary.
+                -->
+                <div
+                  v-if="detailOf(row.term).definition"
+                  class="glossary-definition"
+                  v-html="renderDefinition(detailOf(row.term).definition)"
+                  @click="onDefinitionClick" />
+                <div v-else class="glossary-card-none">{{ t('glossary.noDefinition') }}</div>
+
+                <dl class="glossary-facts">
+                  <template v-if="row.term.aliases.length > 0">
+                    <dt>{{ t('glossary.aliases') }}</dt>
+                    <dd class="flex flex-wrap gap-1">
+                      <w-chip
+                        v-for="alias of row.term.aliases"
+                        :key="alias"
+                        class="glossary-chip"
+                        dense
+                        square
+                        :label="alias" />
+                    </dd>
+                  </template>
+                  <template v-if="detailOf(row.term).relatedTerms?.length > 0">
+                    <dt>{{ t('glossary.related') }}</dt>
+                    <dd class="flex flex-wrap gap-1">
+                      <w-chip
+                        v-for="related of detailOf(row.term).relatedTerms"
+                        :key="related.id"
+                        class="glossary-chip is-link"
+                        dense
+                        square
+                        clickable
+                        :label="related.term"
+                        @click="focusTerm(related.id)" />
+                    </dd>
+                  </template>
+                  <template v-if="detailOf(row.term).documentation">
+                    <dt>{{ t('glossary.documentation') }}</dt>
+                    <dd>
+                      <a
+                        v-if="detailOf(row.term).documentation.exists"
+                        class="glossary-link"
+                        :href="documentationHref(row.term)"
+                        @click.prevent="openDocumentation(row.term)">
+                        {{ detailOf(row.term).documentation.label || t('glossary.readMore') }}
+                        <w-icon name="la:book-open" size="xs" class="ml-1" />
+                      </a>
+                      <span v-else class="text-grey-6">
+                        {{
+                          t('glossary.documentationMissing', {
+                            path: detailOf(row.term).documentation.path
+                          })
+                        }}
+                      </span>
+                    </dd>
+                  </template>
+                  <template v-if="detailOf(row.term).references?.length > 0">
+                    <dt>{{ t('glossary.references') }}</dt>
+                    <dd>
+                      <ul class="glossary-references">
+                        <li v-for="(ref, idx) of detailOf(row.term).references" :key="idx">
+                          <a class="glossary-link" :href="ref.url" target="_blank" rel="noopener">
+                            {{ ref.label || ref.url }}
+                            <w-icon name="la:external-link-alt" size="xs" class="ml-1" />
+                          </a>
+                        </li>
+                      </ul>
+                    </dd>
+                  </template>
+                  <template v-if="row.term.category">
+                    <dt>{{ t('glossary.category') }}</dt>
+                    <dd class="flex">
+                      <w-chip
+                        class="glossary-chip"
+                        dense
+                        square
+                        clickable
+                        icon="la:tag"
+                        :label="row.term.category"
+                        @click="showCategory(row.term.category)" />
+                    </dd>
+                  </template>
+                </dl>
+
+                <!--
+                  -> Who edited it only where the site shows that for pages (General → Features, "Last
+                     Edited By"); the date either way. Decided here, as the page view decides it in `Index.vue`.
+                -->
+                <div v-if="detailOf(row.term).updatedAt" class="glossary-meta">
+                  {{
+                    showAuthor(detailOf(row.term))
+                      ? t('glossary.lastEdited', {
+                          name: detailOf(row.term).author.name,
+                          date: userStore.formatDateTime(t, detailOf(row.term).updatedAt)
+                        })
+                      : t('glossary.lastEditedNoAuthor', {
+                          date: userStore.formatDateTime(t, detailOf(row.term).updatedAt)
+                        })
+                  }}
+                </div>
+              </li>
             </template>
-          </w-list>
-        </w-scroll-area>
-      </div>
-    </w-drawer>
+          </ul>
+
+          <div v-if="pageCount > 1" class="glossary-pager">
+            <w-btn
+              class="glossary-icon-btn"
+              flat
+              dense
+              icon="la:angle-left"
+              :disable="state.page < 1"
+              :aria-label="t(`glossary.previousPage`)"
+              @click="state.page--" />
+            <span class="glossary-pages">{{ state.page + 1 }} / {{ pageCount }}</span>
+            <w-btn
+              class="glossary-icon-btn"
+              flat
+              dense
+              icon="la:angle-right"
+              :disable="state.page >= pageCount - 1"
+              :aria-label="t(`glossary.nextPage`)"
+              @click="state.page++" />
+          </div>
+        </div>
+      </w-page>
+    </w-page-container>
 
     <!-- ----------------------------------------------------- -->
-    <!-- MAIN PANEL -->
+    <!-- THE FORM: editing and creating happen in a dialog over the list -->
     <!-- ----------------------------------------------------- -->
-    <w-page-container v-show="isWide || !state.listOpen">
-      <w-page class="glossary-main">
-        <!-- EMPTY -->
-        <div v-if="state.mode === `empty`" class="glossary-empty">
-          <w-icon name="img:/_assets/icons/ultraviolet-parchment.svg" size="64px" />
-          <div class="text-body1 text-grey-7 mt-4">
-            {{ canManage ? t('glossary.pickTermManage') : t('glossary.pickTerm') }}
+    <w-dialog
+      class="glossary-dialog"
+      :model-value="state.mode === `form`"
+      persistent
+      max-width="760px"
+      @keydown.esc.stop="cancelForm">
+      <div
+        class="glossary-panel glossary-panel--form"
+        @keydown.ctrl.enter="save"
+        @keydown.meta.enter="save">
+        <div class="flex items-center gap-4 mb-6">
+          <h2 class="glossary-term-name min-w-0 flex-1">
+            {{ state.editingId ? t('glossary.editTermTitle') : t('glossary.newTermTitle') }}
+          </h2>
+          <div class="flex shrink-0 gap-2">
+            <w-btn flat no-caps :label="t(`common.actions.cancel`)" @click="cancelForm" />
+            <w-btn
+              unelevated
+              no-caps
+              color="primary"
+              icon="la:check"
+              :label="state.editingId ? t(`common.actions.save`) : t(`common.actions.create`)"
+              :loading="state.saving"
+              :disable="!canSave"
+              @click="save" />
           </div>
         </div>
 
-        <!-- VIEW -->
-        <article v-else-if="state.mode === `view` && state.term" class="glossary-panel">
-          <div class="flex items-start gap-4">
-            <div class="min-w-0 flex-1">
-              <h2 class="glossary-term-name">{{ state.term.term }}</h2>
-              <div v-if="state.term.expansion" class="glossary-term-expansion">
-                {{ state.term.expansion }}
-              </div>
-            </div>
-            <template v-if="canManage">
-              <w-btn
-                flat
-                round
-                dense
-                icon="la:pen"
-                color="primary"
-                :aria-label="t(`common.actions.edit`)"
-                @click="editTerm">
-                <w-tooltip>{{ t('common.actions.edit') }}</w-tooltip>
-              </w-btn>
-              <w-btn
-                flat
-                round
-                dense
-                icon="la:trash"
-                color="negative"
-                :aria-label="t(`common.actions.delete`)"
-                @click="deleteTerm">
-                <w-tooltip>{{ t('common.actions.delete') }}</w-tooltip>
-              </w-btn>
-            </template>
-          </div>
-
-          <!--
-            -> Safe to hand to v-html: `renderers/glossary.js` renders with raw HTML disabled, and
-               nothing stored is HTML. See `renderers/comment.js`, where that is the whole boundary.
-          -->
-          <div
-            v-if="state.term.definition"
-            class="glossary-definition mt-6"
-            v-html="renderedDefinition"
-            @click="onDefinitionClick" />
-          <div v-else class="text-grey-6 mt-6">{{ t('glossary.noDefinition') }}</div>
-
-          <dl class="glossary-facts">
-            <template v-if="state.term.aliases.length > 0">
-              <dt>{{ t('glossary.aliases') }}</dt>
-              <dd class="flex flex-wrap gap-1">
-                <w-chip
-                  v-for="alias of state.term.aliases"
-                  :key="alias"
-                  dense
-                  square
-                  :label="alias" />
-              </dd>
-            </template>
-            <template v-if="state.term.relatedTerms.length > 0">
-              <dt>{{ t('glossary.related') }}</dt>
-              <dd class="flex flex-wrap gap-1">
-                <w-chip
-                  v-for="related of state.term.relatedTerms"
-                  :key="related.id"
-                  dense
-                  square
-                  clickable
-                  color="primary"
-                  text-color="white"
-                  :label="related.term"
-                  @click="selectTerm(related.id)" />
-              </dd>
-            </template>
-            <template v-if="state.term.documentation">
-              <dt>{{ t('glossary.documentation') }}</dt>
-              <dd>
-                <a
-                  v-if="state.term.documentation.exists"
-                  class="glossary-link"
-                  :href="documentationHref"
-                  @click.prevent="openDocumentation">
-                  {{ state.term.documentation.label || t('glossary.readMore') }}
-                  <w-icon name="la:book-open" size="xs" class="ml-1" />
-                </a>
-                <span v-else class="text-grey-6">
-                  {{ t('glossary.documentationMissing', { path: state.term.documentation.path }) }}
-                </span>
-              </dd>
-            </template>
-            <template v-if="state.term.references.length > 0">
-              <dt>{{ t('glossary.references') }}</dt>
-              <dd>
-                <ul class="glossary-references">
-                  <li v-for="(ref, idx) of state.term.references" :key="idx">
-                    <a class="glossary-link" :href="ref.url" target="_blank" rel="noopener">
-                      {{ ref.label || ref.url }}
-                      <w-icon name="la:external-link-alt" size="xs" class="ml-1" />
-                    </a>
-                  </li>
-                </ul>
-              </dd>
-            </template>
-            <template v-if="state.term.category">
-              <dt>{{ t('glossary.category') }}</dt>
-              <dd class="flex">
-                <w-chip
-                  dense
-                  square
-                  clickable
-                  color="secondary"
-                  text-color="white"
-                  icon="la:tag"
-                  :label="state.term.category"
-                  @click="showCategory(state.term.category)" />
-              </dd>
-            </template>
-          </dl>
-
-          <!--
-            -> Who edited it only where the site shows that for pages (General → Features, "Last Edited
-               By"); the date either way. Decided here, as the page view decides it in `Index.vue`.
-          -->
-          <div class="glossary-meta mt-8">
+        <!-- -> Somebody saved this term while it was open here; spec §5.2 -->
+        <w-banner v-if="state.stale" class="glossary-stale mb-6" rounded>
+          <template #avatar>
+            <w-icon name="la:exclamation-triangle" class="text-warning" />
+          </template>
+          <div class="font-bold">{{ t('glossary.form.staleTitle') }}</div>
+          <div class="text-body2">
             {{
-              showAuthor
-                ? t('glossary.lastEdited', {
-                    name: state.term.author.name,
-                    date: userStore.formatDateTime(t, state.term.updatedAt)
+              state.stale.author
+                ? t('glossary.form.staleMessage', {
+                    name: state.stale.author.name,
+                    date: userStore.formatDateTime(t, state.stale.updatedAt)
                   })
-                : t('glossary.lastEditedNoAuthor', {
-                    date: userStore.formatDateTime(t, state.term.updatedAt)
+                : t('glossary.form.staleMessageNoAuthor', {
+                    date: userStore.formatDateTime(t, state.stale.updatedAt)
                   })
             }}
           </div>
-        </article>
+          <template #action>
+            <w-btn flat no-caps :label="t(`glossary.form.staleReload`)" @click="reloadStale" />
+            <w-btn
+              flat
+              no-caps
+              color="negative"
+              :label="t(`glossary.form.staleOverwrite`)"
+              @click="overwriteStale" />
+          </template>
+        </w-banner>
 
-        <!-- FORM -->
-        <div v-else-if="state.mode === `form`" class="glossary-panel glossary-panel--form">
-          <div class="flex items-center gap-4 mb-6">
-            <h2 class="glossary-term-name min-w-0 flex-1">
-              {{ state.editingId ? t('glossary.editTermTitle') : t('glossary.newTermTitle') }}
-            </h2>
-            <div class="flex shrink-0 gap-2">
-              <w-btn flat no-caps :label="t(`common.actions.cancel`)" @click="cancelForm" />
-              <w-btn
-                unelevated
-                no-caps
-                color="primary"
-                icon="la:check"
-                :label="state.editingId ? t(`common.actions.save`) : t(`common.actions.create`)"
-                :loading="state.saving"
-                :disable="!canSave"
-                @click="save" />
-            </div>
-          </div>
-
-          <!-- -> Somebody saved this term while it was open here; spec §5.2 -->
-          <w-banner v-if="state.stale" class="glossary-stale mb-6" rounded>
-            <template #avatar>
-              <w-icon name="la:exclamation-triangle" class="text-warning" />
-            </template>
-            <div class="font-bold">{{ t('glossary.form.staleTitle') }}</div>
-            <div class="text-body2">
-              {{
-                state.stale.author
-                  ? t('glossary.form.staleMessage', {
-                      name: state.stale.author.name,
-                      date: userStore.formatDateTime(t, state.stale.updatedAt)
-                    })
-                  : t('glossary.form.staleMessageNoAuthor', {
-                      date: userStore.formatDateTime(t, state.stale.updatedAt)
-                    })
-              }}
-            </div>
-            <template #action>
-              <w-btn flat no-caps :label="t(`glossary.form.staleReload`)" @click="reloadStale" />
-              <w-btn
-                flat
-                no-caps
-                color="negative"
-                :label="t(`glossary.form.staleOverwrite`)"
-                @click="overwriteStale" />
-            </template>
-          </w-banner>
-
-          <!--
+        <!--
             Two columns where the panel has room: what the term IS on the left, what it points at and
             how it behaves on the right. One column, in that order, where it has not -- see
             `.glossary-form` below. The actions are up beside the title, in reach however long the
             form runs.
           -->
-          <div class="glossary-form">
-            <div class="glossary-form-col">
-              <!-- TERM -->
-              <div>
-                <w-input
-                  ref="iptTerm"
-                  v-model="state.form.term"
-                  required
-                  hide-bottom-space
-                  :label="t(`glossary.form.term`)" />
-                <div v-if="termError" class="glossary-field-error">{{ termError }}</div>
-                <w-checkbox
-                  v-if="isRenaming"
-                  class="mt-2"
-                  v-model="state.keepOldAsAlias"
-                  :label="t(`glossary.form.keepOldAsAlias`, { name: state.originalName })" />
-              </div>
-
-              <!-- EXPANSION -->
+        <div class="glossary-form">
+          <div class="glossary-form-col">
+            <!-- TERM -->
+            <div>
               <w-input
-                v-model="state.form.expansion"
-                :label="t(`glossary.form.expansion`)"
-                :hint="t(`glossary.form.expansionHint`)" />
+                ref="iptTerm"
+                v-model="state.form.term"
+                required
+                hide-bottom-space
+                :placeholder="t(`glossary.form.term`)"
+                :label="t(`glossary.form.term`)" />
+              <div v-if="termError" class="glossary-field-error">{{ termError }}</div>
+              <w-checkbox
+                v-if="isRenaming"
+                class="mt-2"
+                v-model="state.keepOldAsAlias"
+                :label="t(`glossary.form.keepOldAsAlias`, { name: state.originalName })" />
+            </div>
 
-              <!-- DEFINITION -->
-              <div>
-                <div class="flex items-center mb-2">
-                  <div class="text-subtitle2">{{ t('glossary.form.definition') }}</div>
-                  <w-space />
-                  <w-btn-toggle
-                    class="glossary-toggle"
-                    v-model="state.definitionTab"
-                    push
-                    no-caps
-                    toggle-color="primary"
-                    :options="definitionTabs"
-                    :aria-label="t(`glossary.form.definition`)" />
-                </div>
-                <w-input
-                  v-if="state.definitionTab === `write`"
-                  v-model="state.form.definition"
-                  type="textarea"
-                  :rows="8"
-                  :aria-label="t(`glossary.form.definition`)"
-                  :hint="t(`glossary.form.definitionHint`)" />
-                <div v-else class="glossary-definition glossary-preview">
-                  <div v-if="state.form.definition.trim()" v-html="previewDefinition" />
-                  <div v-else class="text-grey-6">{{ t('glossary.noDefinition') }}</div>
-                </div>
+            <!-- EXPANSION -->
+            <w-input
+              v-model="state.form.expansion"
+              :placeholder="t(`glossary.form.expansion`)"
+              :label="t(`glossary.form.expansion`)"
+              :hint="t(`glossary.form.expansionHint`)" />
+
+            <!-- DEFINITION -->
+            <div>
+              <div class="flex items-center mb-2">
+                <div class="text-subtitle2">{{ t('glossary.form.definition') }}</div>
+                <w-space />
+                <w-btn-toggle
+                  class="glossary-toggle"
+                  v-model="state.definitionTab"
+                  push
+                  no-caps
+                  toggle-color="primary"
+                  :options="definitionTabs"
+                  :aria-label="t(`glossary.form.definition`)" />
               </div>
-
-              <!-- ALIASES -->
-              <div>
-                <w-select
-                  v-model="state.form.aliases"
-                  multiple
-                  use-input
-                  use-chips
-                  create
-                  hide-dropdown-icon
-                  :options="state.form.aliases"
-                  :label="t(`glossary.form.aliases`)"
-                  :hint="t(`glossary.form.aliasesHint`)"
-                  @create="addAlias" />
-                <div v-if="aliasError" class="glossary-field-error">{{ aliasError }}</div>
+              <w-input
+                v-if="state.definitionTab === `write`"
+                v-model="state.form.definition"
+                type="textarea"
+                :rows="8"
+                :aria-label="t(`glossary.form.definition`)"
+                :hint="t(`glossary.form.definitionHint`)" />
+              <div v-else class="glossary-definition glossary-preview">
+                <div v-if="state.form.definition.trim()" v-html="previewDefinition" />
+                <div v-else class="text-grey-6">{{ t('glossary.noDefinition') }}</div>
               </div>
+            </div>
 
-              <!-- RELATED TERMS -->
+            <!-- ALIASES -->
+            <div>
               <w-select
-                v-model="state.form.relatedTerms"
+                v-model="state.form.aliases"
                 multiple
                 use-input
                 use-chips
-                emit-value
-                map-options
-                option-value="id"
-                option-label="term"
-                :options="relatedOptions"
-                :label="t(`glossary.form.relatedTerms`)"
-                :hint="t(`glossary.form.relatedTermsHint`)" />
+                create
+                hide-dropdown-icon
+                :options="state.form.aliases"
+                :label="t(`glossary.form.aliases`)"
+                :hint="t(`glossary.form.aliasesHint`)"
+                @create="addAlias" />
+              <div v-if="aliasError" class="glossary-field-error">{{ aliasError }}</div>
+            </div>
 
-              <!-- CATEGORY -->
-              <!--
+            <!-- RELATED TERMS -->
+            <w-select
+              v-model="state.form.relatedTerms"
+              multiple
+              use-input
+              use-chips
+              emit-value
+              map-options
+              option-value="id"
+              option-label="term"
+              :options="relatedOptions"
+              :label="t(`glossary.form.relatedTerms`)"
+              :hint="t(`glossary.form.relatedTermsHint`)" />
+
+            <!-- CATEGORY -->
+            <!--
               -> Chips even for one value: with `use-input` the field is the filter box, and a single
                  selection shows nowhere else. The chip's own remove button clears it.
             -->
-              <w-select
-                v-model="state.form.category"
-                use-input
-                use-chips
-                create
-                :options="state.categories"
-                :label="t(`glossary.form.category`)"
-                :hint="t(`glossary.form.categoryHint`)"
-                @create="setCategory" />
-            </div>
+            <w-select
+              v-model="state.form.category"
+              use-input
+              use-chips
+              create
+              :options="state.categories"
+              :label="t(`glossary.form.category`)"
+              :hint="t(`glossary.form.categoryHint`)"
+              @create="setCategory" />
+          </div>
 
-            <div class="glossary-form-col">
-              <!-- DOCUMENTATION -->
-              <div>
-                <div class="text-subtitle2">{{ t('glossary.form.documentation') }}</div>
-                <div class="text-caption text-grey-7 mb-2">
-                  {{ t('glossary.form.documentationHint') }}
-                </div>
-                <div class="glossary-doc-picker">
-                  <w-icon name="la:file-alt" class="text-grey-7" />
-                  <span
-                    class="flex-1 truncate font-robotomono text-body2"
-                    :class="{ 'text-grey-6': !state.form.documentationPath }">
-                    {{
-                      state.form.documentationPath
-                        ? `/${state.form.documentationPath}`
-                        : t('glossary.form.documentationNone')
-                    }}
-                  </span>
-                  <w-btn
-                    v-if="state.form.documentationPath"
-                    flat
-                    round
-                    dense
-                    icon="la:times"
-                    :aria-label="t(`common.actions.clear`)"
-                    @click="clearDocumentation" />
-                  <w-btn
-                    flat
-                    no-caps
-                    color="primary"
-                    :label="t(`glossary.form.selectPage`)"
-                    @click="pickDocumentation" />
-                </div>
-                <w-input
-                  class="mt-5"
-                  v-model="state.form.documentationLabel"
-                  dense
-                  :disable="!state.form.documentationPath"
-                  :label="t(`glossary.form.documentationLabel`)"
-                  :placeholder="t(`glossary.readMore`)" />
+          <div class="glossary-form-col">
+            <!-- DOCUMENTATION -->
+            <div>
+              <div class="text-subtitle2">{{ t('glossary.form.documentation') }}</div>
+              <div class="text-caption text-grey-7 mb-2">
+                {{ t('glossary.form.documentationHint') }}
               </div>
-
-              <!-- REFERENCES -->
-              <div>
-                <div class="text-subtitle2 mb-2">{{ t('glossary.form.references') }}</div>
-                <div
-                  v-for="(ref, idx) of state.form.references"
-                  :key="ref.key"
-                  class="glossary-reference-row">
-                  <w-input
-                    class="flex-1"
-                    v-model="ref.url"
-                    dense
-                    hide-bottom-space
-                    placeholder="https://"
-                    :aria-label="t(`glossary.form.referenceUrl`)"
-                    :rules="[urlRule]" />
-                  <w-input
-                    class="flex-1"
-                    v-model="ref.label"
-                    dense
-                    hide-bottom-space
-                    :placeholder="t(`glossary.form.referenceLabel`)"
-                    :aria-label="t(`glossary.form.referenceLabel`)" />
-                  <w-btn
-                    flat
-                    round
-                    dense
-                    icon="la:trash"
-                    color="negative"
-                    :aria-label="t(`common.actions.delete`)"
-                    @click="removeReference(idx)" />
-                </div>
+              <div class="glossary-doc-picker">
+                <w-icon name="la:file-alt" class="text-grey-7" />
+                <span
+                  class="flex-1 truncate font-robotomono text-body2"
+                  :class="{ 'text-grey-6': !state.form.documentationPath }">
+                  {{
+                    state.form.documentationPath
+                      ? `/${state.form.documentationPath}`
+                      : t('glossary.form.documentationNone')
+                  }}
+                </span>
                 <w-btn
-                  v-if="state.form.references.length < REFERENCES_MAX"
+                  v-if="state.form.documentationPath"
+                  flat
+                  round
+                  dense
+                  icon="la:times"
+                  :aria-label="t(`common.actions.clear`)"
+                  @click="clearDocumentation" />
+                <w-btn
                   flat
                   no-caps
                   color="primary"
-                  icon="la:plus"
-                  :label="t(`glossary.form.addReference`)"
-                  @click="addReference" />
+                  :label="t(`glossary.form.selectPage`)"
+                  @click="pickDocumentation" />
               </div>
+              <w-input
+                class="mt-5"
+                v-model="state.form.documentationLabel"
+                dense
+                :disable="!state.form.documentationPath"
+                :label="t(`glossary.form.documentationLabel`)"
+                :placeholder="t(`glossary.readMore`)" />
+            </div>
 
-              <!-- FLAGS -->
-              <w-list class="glossary-flags">
-                <w-item tag="label">
-                  <w-item-section>
-                    <w-item-label>{{ t('glossary.form.caseSensitive') }}</w-item-label>
-                    <w-item-label caption>{{ t('glossary.form.caseSensitiveHint') }}</w-item-label>
-                  </w-item-section>
-                  <w-item-section avatar>
-                    <w-toggle
-                      v-model="state.form.caseSensitive"
-                      :aria-label="t(`glossary.form.caseSensitive`)" />
-                  </w-item-section>
-                </w-item>
-                <!--
+            <!-- REFERENCES -->
+            <div>
+              <div class="text-subtitle2 mb-2">{{ t('glossary.form.references') }}</div>
+              <div
+                v-for="(ref, idx) of state.form.references"
+                :key="ref.key"
+                class="glossary-reference-row">
+                <w-input
+                  class="flex-1"
+                  v-model="ref.url"
+                  dense
+                  hide-bottom-space
+                  placeholder="https://"
+                  :aria-label="t(`glossary.form.referenceUrl`)"
+                  :rules="[urlRule]" />
+                <w-input
+                  class="flex-1"
+                  v-model="ref.label"
+                  dense
+                  hide-bottom-space
+                  :placeholder="t(`glossary.form.referenceLabel`)"
+                  :aria-label="t(`glossary.form.referenceLabel`)" />
+                <w-btn
+                  flat
+                  round
+                  dense
+                  icon="la:trash"
+                  color="negative"
+                  :aria-label="t(`common.actions.delete`)"
+                  @click="removeReference(idx)" />
+              </div>
+              <w-btn
+                v-if="state.form.references.length < REFERENCES_MAX"
+                flat
+                no-caps
+                color="primary"
+                icon="la:plus"
+                :label="t(`glossary.form.addReference`)"
+                @click="addReference" />
+            </div>
+
+            <!-- FLAGS -->
+            <w-list class="glossary-flags">
+              <w-item tag="label">
+                <w-item-section>
+                  <w-item-label>{{ t('glossary.form.caseSensitive') }}</w-item-label>
+                  <w-item-label caption>{{ t('glossary.form.caseSensitiveHint') }}</w-item-label>
+                </w-item-section>
+                <w-item-section avatar>
+                  <w-toggle
+                    v-model="state.form.caseSensitive"
+                    :aria-label="t(`glossary.form.caseSensitive`)" />
+                </w-item-section>
+              </w-item>
+              <!--
                   -> The term's own say in auto-linking (spec §9). The site's is General -> Features,
                      and a page's its properties; this only ever narrows what those allow
                 -->
-                <w-item tag="label">
-                  <w-item-section>
-                    <w-item-label>{{ t('glossary.form.autoLink') }}</w-item-label>
-                    <w-item-label caption>{{ t('glossary.form.autoLinkHint') }}</w-item-label>
-                  </w-item-section>
-                  <w-item-section avatar>
-                    <w-toggle
-                      v-model="state.form.autoLink"
-                      :aria-label="t(`glossary.form.autoLink`)" />
-                  </w-item-section>
-                </w-item>
-              </w-list>
-            </div>
+              <w-item tag="label">
+                <w-item-section>
+                  <w-item-label>{{ t('glossary.form.autoLink') }}</w-item-label>
+                  <w-item-label caption>{{ t('glossary.form.autoLinkHint') }}</w-item-label>
+                </w-item-section>
+                <w-item-section avatar>
+                  <w-toggle
+                    v-model="state.form.autoLink"
+                    :aria-label="t(`glossary.form.autoLink`)" />
+                </w-item-section>
+              </w-item>
+            </w-list>
           </div>
         </div>
-      </w-page>
-    </w-page-container>
+      </div>
+    </w-dialog>
   </w-layout>
 </template>
 
@@ -582,7 +580,6 @@ import { useI18n } from 'vue-i18n'
 
 import { confirm, dialog } from '@/composables/dialog'
 import { notify } from '@/composables/notify'
-import { useMinWidth } from '@/composables/screen'
 import { apiErrorMessage } from '@/helpers/apiError'
 import {
   glossaryFromRoute,
@@ -668,6 +665,12 @@ const state = reactive({
   forbidden: false,
   loadFailed: false,
   filter: '',
+  /** The page of the list on screen, from 0. */
+  page: 0,
+  /** The term just jumped to, marked for a moment. */
+  focusId: null,
+  /** Terms in full, by id: the list asks for each page's as it is shown. */
+  details: {},
   /** Whether the filter in the header has focus, which turns it to ink-on-white as the File Manager's does. */
   filterIsFocused: false,
   grouping: storedGrouping(),
@@ -675,10 +678,8 @@ const state = reactive({
   selectedId: null,
   /** The selected term in full. */
   term: null,
-  /** `empty` (nothing selected), `view` or `form`. */
-  mode: 'empty',
-  /** Below 900px, whether the list rather than the panel is showing. */
-  listOpen: true,
+  /** `list`, or `form` while the dialog is open. */
+  mode: 'list',
   form: blankForm(),
   /** The form as it was opened, to tell whether anything has changed. */
   formSnapshot: '',
@@ -700,9 +701,8 @@ const state = reactive({
 
 // COMPUTED
 
-const isWide = useMinWidth(900)
-
 const groupingOptions = computed(() => [
+  { value: 'latest', label: t('glossary.groupLatest') },
   { value: 'az', label: t('glossary.groupAz') },
   { value: 'category', label: t('glossary.groupCategory') }
 ])
@@ -777,20 +777,48 @@ const groups = computed(() => {
   })
 })
 
+const PAGE_SIZE = 10
+
+/** Every term the filter leaves, in the order the chosen grouping lists them. */
+const orderedRows = computed(() => {
+  if (state.grouping === 'latest') {
+    return [...filteredTerms.value]
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+      .map((term) => ({ term, groupKey: 'latest', label: '' }))
+  }
+  return groups.value.flatMap((group) =>
+    group.terms.map((term) => ({ term, groupKey: group.key, label: group.label }))
+  )
+})
+
+const pageCount = computed(() => Math.max(1, Math.ceil(orderedRows.value.length / PAGE_SIZE)))
+
+/** The page on screen, with a heading where a group starts -- or continues at the top of a page. */
+const pageRows = computed(() => {
+  const start = Math.min(state.page, pageCount.value - 1) * PAGE_SIZE
+  return orderedRows.value.slice(start, start + PAGE_SIZE).map((row, idx, rows) => ({
+    ...row,
+    heading: row.label && (idx === 0 || rows[idx - 1].groupKey !== row.groupKey) ? row.label : ''
+  }))
+})
+
 /** Whether this session may edit the glossary in the locale on screen. */
 const canManage = computed(() => glossaryStore.canManageIn(state.locale))
 
 /** Whether the term view names its last editor: the site's `lastEditedBy` feature, and an editor known. */
-const showAuthor = computed(() => Boolean(siteStore.features.lastEditedBy && state.term?.author))
+const showAuthor = (term) => Boolean(siteStore.features.lastEditedBy && term?.author)
 
-const renderedDefinition = computed(() => renderDefinition(state.term?.definition))
 const previewDefinition = computed(() => renderDefinition(state.form.definition))
 
-const documentationHref = computed(() =>
-  state.term?.documentation
-    ? `${siteStore.localeUrlPrefix(state.locale)}/${state.term.documentation.path}`
-    : ''
-)
+function documentationHref(term) {
+  const documentation = detailOf(term).documentation
+  return documentation ? `${siteStore.localeUrlPrefix(state.locale)}/${documentation.path}` : ''
+}
+
+/** A term as far as it is known: in full once fetched, as the list gave it until then. */
+function detailOf(term) {
+  return state.details[term.id] ?? term
+}
 
 /** Every other term of the locale, which is what a term may be related to. */
 const relatedOptions = computed(() =>
@@ -876,15 +904,25 @@ watch(
   }
 )
 
-// -> Below 900px the filter is in the header whichever of list and term is showing: typing in it is
-//    asking for the list
+// -> A new filter or grouping is a new list, from its first page
 watch(
-  () => state.filter,
-  (filter) => {
-    if (filter && !isWide.value) {
-      state.listOpen = true
-    }
+  () => [state.filter, state.grouping],
+  () => {
+    state.page = 0
   }
+)
+
+// -> Each page's terms are fetched in full as they come on screen
+watch(
+  pageRows,
+  (rows) => {
+    for (const { term } of rows) {
+      if (!state.details[term.id]) {
+        loadDetail(term.id)
+      }
+    }
+  },
+  { immediate: true }
 )
 
 // -> A server-side refusal is about what was sent; editing the field is the answer to it
@@ -915,9 +953,10 @@ function initialLocale() {
 
 function storedGrouping() {
   try {
-    return localStorage.getItem(GROUPING_STORAGE_KEY) === 'category' ? 'category' : 'az'
+    const stored = localStorage.getItem(GROUPING_STORAGE_KEY)
+    return ['az', 'category', 'latest'].includes(stored) ? stored : 'latest'
   } catch {
-    return 'az'
+    return 'latest'
   }
 }
 
@@ -989,7 +1028,7 @@ async function showTermByName(name) {
     clearSelection()
     return false
   }
-  return showTerm(id)
+  return focusTerm(id)
 }
 
 async function loadTerms() {
@@ -1025,38 +1064,51 @@ async function loadCategories() {
 }
 
 /** Fetch a term in full and show it. False when it could not be had. */
-async function showTerm(id) {
-  state.loading++
+const detailRequests = new Set()
+
+async function loadDetail(id) {
+  if (detailRequests.has(id)) {
+    return null
+  }
+  detailRequests.add(id)
   try {
-    state.term = await API_CLIENT.get(`sites/${siteStore.id}/glossary/${id}`).json()
-    state.selectedId = id
-    state.mode = 'view'
-    if (!isWide.value) {
-      state.listOpen = false
-    }
-    syncUrl(state.term.term)
-    return true
-  } catch (err) {
-    notify({ type: 'negative', message: apiErrorMessage(err, t('glossary.form.notFound')) })
-    return false
+    const term = await API_CLIENT.get(`sites/${siteStore.id}/glossary/${id}`).json()
+    state.details[id] = term
+    return term
+  } catch {
+    // -> The list's own copy stays on screen; the card just has no extras
+    return null
   } finally {
-    state.loading--
+    detailRequests.delete(id)
   }
 }
 
-function selectTerm(id) {
-  guardUnsaved(() => showTerm(id))
+/** Bring a term into view in the list -- past the filter and onto its page -- and mark it a moment. */
+async function focusTerm(id) {
+  if (!state.terms.some((term) => term.id === id)) {
+    return false
+  }
+  state.filter = ''
+  await nextTick()
+  const idx = orderedRows.value.findIndex((row) => row.term.id === id)
+  state.page = Math.max(0, Math.floor(idx / PAGE_SIZE))
+  state.focusId = id
+  await nextTick()
+  const root = rootEl.value?.$el ?? rootEl.value
+  root
+    ?.querySelector(`[data-term-id="${CSS.escape(id)}"]`)
+    ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  setTimeout(() => {
+    if (state.focusId === id) {
+      state.focusId = null
+    }
+  }, 2500)
+  return true
 }
 
 function clearSelection() {
-  state.selectedId = null
-  state.term = null
-  state.mode = 'empty'
-  syncUrl(null)
-}
-
-function showList() {
-  state.listOpen = true
+  state.focusId = null
+  state.mode = 'list'
 }
 
 /** Put a form on screen, and remember it as it opened so that leaving it can ask about changes. */
@@ -1071,9 +1123,6 @@ function openForm(form, { editingId = null, updatedAt = null, name = '' } = {}) 
   state.stale = null
   state.definitionTab = 'write'
   state.mode = 'form'
-  if (!isWide.value) {
-    state.listOpen = false
-  }
   loadCategories()
 }
 
@@ -1106,24 +1155,21 @@ function newTerm() {
   })
 }
 
-function editTerm() {
-  if (!state.term) {
+async function editTerm(summary) {
+  const term = state.details[summary.id] ?? (await loadDetail(summary.id))
+  if (!term) {
     return
   }
-  openForm(formFrom(state.term), {
-    editingId: state.term.id,
-    updatedAt: state.term.updatedAt,
-    name: state.term.term
+  openForm(formFrom(term), {
+    editingId: term.id,
+    updatedAt: term.updatedAt,
+    name: term.term
   })
 }
 
 function cancelForm() {
   guardUnsaved(() => {
-    if (state.selectedId && state.term) {
-      state.mode = 'view'
-    } else {
-      clearSelection()
-    }
+    state.mode = 'list'
   })
 }
 
@@ -1217,12 +1263,9 @@ async function save() {
         }).json()
     // -> Leaving the form for the term it produced: nothing unsaved is left to ask about
     state.formSnapshot = JSON.stringify(state.form)
-    state.term = saved
-    state.selectedId = saved.id
-    state.mode = 'view'
+    state.details[saved.id] = saved
+    state.mode = 'list'
     state.stale = null
-    // -> A rename changes what the term is called, and so what a link to it says
-    syncUrl(saved.term)
     // -> And the page behind the overlay re-links with the term as it now stands
     glossaryStore.invalidate()
     notify({
@@ -1230,6 +1273,7 @@ async function save() {
       message: isNew ? t('glossary.createSuccess') : t('glossary.saveSuccess')
     })
     await loadTerms()
+    focusTerm(saved.id)
   } catch (err) {
     await handleSaveError(err)
   } finally {
@@ -1271,7 +1315,7 @@ function reloadStale() {
   if (!current) {
     return
   }
-  state.term = current
+  state.details[current.id] = current
   openForm(formFrom(current), {
     editingId: current.id,
     updatedAt: current.updatedAt,
@@ -1289,11 +1333,7 @@ function overwriteStale() {
   save()
 }
 
-function deleteTerm() {
-  const term = state.term
-  if (!term) {
-    return
-  }
+function deleteTerm(term) {
   confirm({
     title: t('glossary.deleteConfirmTitle'),
     icon: 'img:/_assets/icons/fluent-delete-bin.svg',
@@ -1307,10 +1347,7 @@ function deleteTerm() {
       await API_CLIENT.delete(`sites/${siteStore.id}/glossary/${term.id}`)
       glossaryStore.invalidate()
       notify({ type: 'positive', message: t('glossary.deleteSuccess') })
-      clearSelection()
-      if (!isWide.value) {
-        state.listOpen = true
-      }
+      delete state.details[term.id]
       await loadTerms()
     } catch (err) {
       notify({ type: 'negative', message: apiErrorMessage(err) })
@@ -1324,9 +1361,6 @@ function deleteTerm() {
 async function showCategory(category) {
   state.grouping = 'category'
   state.filter = ''
-  if (!isWide.value) {
-    state.listOpen = true
-  }
   await nextTick()
   const root = rootEl.value?.$el ?? rootEl.value
   root
@@ -1341,8 +1375,8 @@ async function showCategory(category) {
  * undo it. The push alone takes the `?glossary=` parameter off, and leaves its entry behind it, so
  * stepping back returns to the term.
  */
-function openDocumentation() {
-  const href = documentationHref.value
+function openDocumentation(term) {
+  const href = documentationHref(term)
   guardUnsaved(() => {
     siteStore.$patch({ overlay: '' })
     router.push(href)
@@ -1358,7 +1392,6 @@ function switchLocale(locale) {
     state.filter = ''
     state.formSnapshot = JSON.stringify(state.form)
     clearSelection()
-    state.listOpen = true
     await loadTerms()
   })
 }
@@ -1430,7 +1463,6 @@ watch(
           await showTermByName(wanted.name)
         } else {
           clearSelection()
-          state.listOpen = true
         }
       },
       // -> Kept the draft: the URL goes back to saying what is on screen
@@ -1449,7 +1481,7 @@ onMounted(async () => {
   await loadTerms()
   const { termId, name } = siteStore.overlayOpts ?? {}
   if (termId) {
-    if (!(await showTerm(termId))) {
+    if (!(await focusTerm(termId))) {
       syncUrl(null)
     }
   } else if (name) {
@@ -1961,6 +1993,1080 @@ $glossary-hdr-wrap-max: 899.98px;
     @at-root .body--dark & {
       border-color: rgba(255, 255, 255, 0.14);
       background-color: var(--color-dark-4);
+    }
+  }
+}
+
+/* Flat and polished, as the rest of the app: a light header, a quiet term list, a roomy reading pane, plain buttons */
+.glossary {
+  @at-root .body--light & {
+    background-color: #fff;
+  }
+  @at-root .body--dark & {
+    background-color: #262624;
+  }
+
+  // -> HEADER
+  > .card-header {
+    min-height: 60px;
+    border-radius: 0;
+
+    .w-toolbar {
+      background: none !important;
+      color: inherit !important;
+    }
+  }
+
+  .glossary-hdr-title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .glossary-search {
+    height: 36px;
+    border: 1px solid #dee2e6;
+    background-color: #f8f9fa;
+    color: #212529;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+      background-color: #2b2b29;
+      color: rgb(255 255 255 / 0.85);
+    }
+
+    &.is-focused {
+      border-color: #339af0;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25);
+      background-color: #fff;
+      color: #212529;
+
+      @at-root .body--dark & {
+        background-color: #262624;
+        color: #fff;
+      }
+    }
+  }
+
+  // -> Every header button: sentence case, no relief
+  > .card-header .w-btn,
+  > .card-header .w-btn-group,
+  > .card-header .w-btn-group * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  > .card-header .w-btn {
+    color: inherit !important;
+    text-transform: none;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  > .card-header .w-btn-group {
+    gap: 8px;
+  }
+
+  > .card-header .w-btn-group .w-btn {
+    min-height: 34px;
+    padding: 0 14px;
+    border: 1px solid #dee2e6 !important;
+    border-bottom-width: 1px !important;
+    border-radius: 6px;
+    background: none !important;
+    transform: none !important;
+
+    &::before,
+    &::after {
+      display: none !important;
+    }
+
+    @at-root .body--dark & {
+      border-color: #4a4a46 !important;
+    }
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.12) !important;
+    }
+
+    // -> New Term: the one filled button
+    &:first-child:not(:last-child) {
+      border-color: #1c7ed6 !important;
+      background-color: #1c7ed6 !important;
+      color: #fff !important;
+
+      &:hover {
+        background-color: #1971c2 !important;
+      }
+    }
+  }
+
+  // -> SIDEBAR
+  .glossary-sidebar,
+  .glossary-sidebar-inner {
+    box-shadow: none !important;
+
+    @at-root .body--light & {
+      background-color: #f8f9fa !important;
+      border-color: #e9ecef !important;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29 !important;
+      border-color: #3a3a37 !important;
+    }
+  }
+
+  .glossary-sidebar-tools {
+    padding: 12px;
+  }
+
+  .glossary-grouping {
+    width: 100%;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    box-shadow: none !important;
+    overflow: hidden;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+
+    .w-btn-toggle__segment {
+      flex: 1;
+      background: none !important;
+      box-shadow: none !important;
+      color: inherit !important;
+      font-size: 13px;
+
+      &[aria-checked='true'] {
+        background-color: #e7f5ff !important;
+        color: #1971c2 !important;
+
+        @at-root .body--dark & {
+          background-color: rgb(77 171 247 / 0.16) !important;
+          color: #74c0fc !important;
+        }
+      }
+    }
+  }
+
+  // -> A letter above its terms: small, uppercase, quiet
+  .glossary-group {
+    padding: 14px 20px 4px;
+    background: none !important;
+    color: #868e96 !important;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .glossary-sidebar .w-item {
+    min-height: 34px;
+    margin: 1px 8px;
+    border-radius: 6px;
+    font-size: 14px;
+    transition: background-color 0.15s var(--ease-standard);
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.12);
+    }
+
+    &.glossary-term-active {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+      font-weight: 500;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.16) !important;
+        color: #74c0fc !important;
+      }
+    }
+  }
+
+  // -> READING PANE
+  .w-page-container {
+    @at-root .body--light & {
+      background-color: #fff !important;
+    }
+    @at-root .body--dark & {
+      background-color: #262624 !important;
+    }
+  }
+
+  .glossary-panel {
+    max-width: 720px;
+    margin: 0 auto;
+    padding-top: 36px;
+  }
+
+  .glossary-term-name {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .glossary-term-expansion {
+    margin-top: 2px;
+    color: #868e96;
+    font-size: 15px;
+  }
+
+  .glossary-definition {
+    font-size: 15.5px;
+    line-height: 1.65;
+  }
+
+  .glossary-facts {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid #e9ecef;
+
+    @at-root .body--dark & {
+      border-top-color: #3a3a37;
+    }
+  }
+
+  .glossary-meta {
+    color: #868e96;
+    font-size: 12.5px;
+  }
+
+  .glossary-icon-btn {
+    min-height: 34px !important;
+    min-width: 34px !important;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    background: none !important;
+    box-shadow: none !important;
+    color: #495057 !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+      color: rgb(255 255 255 / 0.85) !important;
+    }
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.12) !important;
+    }
+
+    &.is-danger {
+      color: #e03131 !important;
+
+      @at-root .body--dark & {
+        color: #ff8787 !important;
+      }
+    }
+  }
+
+  // -> Tags and chips: grey tiles, the linked ones with a blue wash
+  .glossary-chip,
+  .glossary-facts .w-chip {
+    border-radius: 6px;
+    background-color: #f1f3f5 !important;
+    color: #495057 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1) !important;
+      color: rgb(255 255 255 / 0.85) !important;
+    }
+
+    &.is-link {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.16) !important;
+        color: #74c0fc !important;
+      }
+    }
+  }
+
+  // -> Empty state: an icon, a line, one clear button
+  .glossary-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .glossary-empty-cta {
+    margin-top: 16px;
+    min-height: 34px;
+    padding: 0 16px;
+    border: 1px solid #1c7ed6;
+    border-radius: 6px;
+    background-color: #1c7ed6 !important;
+    box-shadow: none !important;
+    color: #fff !important;
+    font-size: 13px;
+    font-weight: 500;
+
+    &:hover {
+      background-color: #1971c2 !important;
+    }
+  }
+}
+
+.glossary {
+  .glossary-latest {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding-top: 36px;
+  }
+
+  .glossary-latest-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .glossary-latest-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .glossary-latest-head .glossary-empty-cta {
+    margin-top: 0;
+  }
+
+  .glossary-latest-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    overflow: hidden;
+
+    @at-root .body--dark & {
+      border-color: #3a3a37;
+    }
+
+    li + li {
+      border-top: 1px solid #f1f3f5;
+
+      @at-root .body--dark & {
+        border-top-color: #323230;
+      }
+    }
+  }
+
+  .glossary-latest-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 16px;
+    background: none;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color 0.15s var(--ease-standard);
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.08);
+    }
+  }
+
+  .glossary-latest-name {
+    flex: none;
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+
+  .glossary-latest-expansion {
+    flex: 1;
+    min-width: 0;
+    color: #868e96;
+    font-size: 13.5px;
+  }
+
+  .glossary-latest-category {
+    flex: none;
+    margin-left: auto;
+    padding: 1px 8px;
+    border-radius: 6px;
+    background-color: #f1f3f5;
+    color: #495057;
+    font-size: 12px;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1);
+      color: rgb(255 255 255 / 0.85);
+    }
+  }
+
+  .glossary-latest-date {
+    flex: none;
+    color: #868e96;
+    font-size: 12px;
+  }
+
+  .glossary-latest-pager {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .glossary-latest-pages {
+    color: #868e96;
+    font-size: 13px;
+  }
+}
+
+// -> Docmost's type scale: the system font stack at 12 / 14 / 16 / 20, weights 500 and 600, no tracking
+.glossary {
+  .glossary-hdr-title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  > .card-header .w-btn,
+  .glossary-empty-cta,
+  .glossary-latest-head .w-btn {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .glossary-search input {
+    font-size: 14px;
+  }
+
+  .glossary-group {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .glossary-sidebar .w-item {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .glossary-grouping .w-btn-toggle__segment {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .glossary-term-name {
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0;
+  }
+
+  .glossary-term-expansion {
+    font-size: 16px;
+  }
+
+  .glossary-definition {
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .glossary-facts dt {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .glossary-facts,
+  .glossary-chip,
+  .glossary-link {
+    font-size: 14px;
+  }
+
+  .glossary-meta {
+    font-size: 12px;
+    opacity: 1;
+  }
+
+  .glossary-latest-title {
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .glossary-latest-name {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .glossary-latest-expansion {
+    font-size: 14px;
+  }
+
+  .glossary-latest-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .glossary-latest-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .glossary-latest-description {
+    display: -webkit-box;
+    overflow: hidden;
+    color: #868e96;
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .glossary-latest-category,
+  .glossary-latest-date,
+  .glossary-latest-pages {
+    font-size: 12px;
+  }
+
+  // -> Editing in place: the form sits where the term was read, one column, the name as the title
+  .glossary-panel--form.is-inline {
+    max-width: 720px;
+    margin: 0 auto;
+    padding-top: 36px;
+
+    .glossary-form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .glossary-form-col:first-child > div:first-child .w-field__native,
+    .glossary-form-col:first-child > div:first-child input {
+      font-size: 28px;
+      font-weight: 600;
+    }
+  }
+}
+
+// -> Inline editing: every control reads as the text it edits, and shows its box only on hover or focus
+.glossary .glossary-panel--form.is-inline {
+  .w-field,
+  .glossary-doc-picker {
+    border-color: transparent !important;
+    border-radius: 6px;
+    background: none !important;
+    box-shadow: none !important;
+    transition:
+      border-color 0.15s var(--ease-standard),
+      box-shadow 0.15s var(--ease-standard);
+
+    &:hover {
+      border-color: #dee2e6 !important;
+
+      @at-root .body--dark & {
+        border-color: #4a4a46 !important;
+      }
+    }
+
+    &:focus-within {
+      border-color: #339af0 !important;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25) !important;
+    }
+  }
+
+  // -> Section captions as the read view draws them: small, bold, grey
+  .text-subtitle2 {
+    color: #868e96;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .glossary-form-col:first-child > div:nth-child(2) input {
+    font-size: 16px;
+    color: #868e96;
+  }
+
+  // -> The details start under a hairline, as the read view's do
+  .glossary-form-col:first-child > div:nth-child(4) {
+    margin-top: 12px;
+    padding-top: 20px;
+    border-top: 1px solid #e9ecef;
+
+    @at-root .body--dark & {
+      border-top-color: #3a3a37;
+    }
+  }
+
+  .glossary-flags {
+    border: 0 !important;
+    background: none !important;
+  }
+}
+
+// -> Moving between reading and editing a term is one surface changing, not a page being replaced:
+//    the lead fields trade their labels for placeholders so nothing jumps, and every view fades in
+.glossary {
+  .glossary-panel,
+  .glossary-latest {
+    animation: glossary-fade-in 0.18s var(--ease-standard);
+  }
+
+  .glossary-panel--form.is-inline {
+    // -> Name, expansion and definition sit exactly where the read view draws them
+    .glossary-form-col:first-child > div:nth-child(1) .w-field-label,
+    .glossary-form-col:first-child > div:nth-child(2) .w-field-label,
+    .glossary-form-col:first-child > div:nth-child(2) .w-field-help,
+    .glossary-form-col:first-child > div:nth-child(3) > div:first-child > .text-subtitle2 {
+      display: none;
+    }
+
+    .glossary-form-col:first-child > div:nth-child(1) input {
+      padding: 0;
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .glossary-form-col:first-child > div:nth-child(2) input {
+      padding: 0;
+      font-size: 16px;
+    }
+
+    .glossary-form-col:first-child > div:nth-child(1) .w-field,
+    .glossary-form-col:first-child > div:nth-child(2) .w-field {
+      padding: 0;
+    }
+  }
+}
+
+@keyframes glossary-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glossary .glossary-panel,
+  .glossary .glossary-latest {
+    animation: none;
+  }
+}
+
+// -> The edit actions take the place of the pencil and bin, so the title does not move
+.glossary .glossary-panel--form.is-inline {
+  position: relative;
+
+  > div:first-child {
+    position: absolute;
+    top: 36px;
+    right: 0;
+    margin: 0;
+    z-index: 2;
+  }
+
+  .glossary-form-col:first-child > div:nth-child(1) .w-field-well,
+  .glossary-form-col:first-child > div:nth-child(2) .w-field-well {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+// -> The latest terms beside the term: a column on the left, the term filling the rest
+.glossary {
+  .glossary-main > .q-page,
+  .glossary-main {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .glossary-detail {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .glossary-latest.is-column {
+    flex: none;
+    width: 340px;
+    max-width: none;
+    margin: 0;
+    padding: 24px 12px 0 20px;
+    border-right: 1px solid #e9ecef;
+    overflow-y: auto;
+
+    @at-root .body--dark & {
+      border-right-color: #3a3a37;
+    }
+
+    .glossary-latest-head {
+      margin-bottom: 12px;
+    }
+
+    .glossary-latest-title {
+      font-size: 14px;
+    }
+
+    .glossary-empty-cta {
+      display: none;
+    }
+
+    .glossary-latest-list {
+      border: 0;
+      border-radius: 0;
+      overflow: visible;
+    }
+
+    .glossary-latest-row {
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .glossary-latest-category,
+    .glossary-latest-date {
+      display: none;
+    }
+
+    li + li {
+      border-top: 0;
+    }
+
+    li.is-active .glossary-latest-row {
+      background-color: #e7f5ff;
+      color: #1971c2;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.16);
+        color: #74c0fc;
+      }
+    }
+  }
+
+  .glossary-latest:not(.is-column) {
+    margin: 0 auto;
+  }
+}
+
+// -> THE LIST: one card per term, every detail on it, Docmost's flat look
+.glossary {
+  .glossary-main {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .glossary-list-view {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 24px 24px 48px;
+  }
+
+  .glossary-list-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .glossary-list-bar .glossary-grouping {
+    width: auto;
+    min-width: 260px;
+  }
+
+  .glossary-count {
+    color: #868e96;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .glossary-note {
+    padding: 24px 0;
+    color: #868e96;
+    font-size: 14px;
+  }
+
+  .glossary-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .glossary-card-heading {
+    margin-top: 12px;
+    color: #868e96;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .glossary-card {
+    padding: 16px 20px;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    background-color: #fff;
+    transition:
+      border-color 0.15s var(--ease-standard),
+      box-shadow 0.15s var(--ease-standard);
+
+    @at-root .body--dark & {
+      border-color: #3a3a37;
+      background-color: #2b2b29;
+    }
+
+    &:hover {
+      border-color: #dee2e6;
+
+      @at-root .body--dark & {
+        border-color: #4a4a46;
+      }
+    }
+
+    &.is-focus {
+      border-color: #339af0;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25);
+    }
+  }
+
+  .glossary-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .glossary-card-name {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .glossary-card-expansion {
+    color: #868e96;
+    font-size: 14px;
+  }
+
+  .glossary-card-none {
+    margin-top: 8px;
+    color: #868e96;
+    font-size: 14px;
+  }
+
+  .glossary-card .glossary-definition {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .glossary-card .glossary-facts {
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+
+  .glossary-card .glossary-meta {
+    margin-top: 12px;
+  }
+
+  .glossary-pager {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .glossary-pages {
+    color: #868e96;
+    font-size: 13px;
+  }
+}
+
+// -> THE DIALOG: the form over the list, flat like every dialog
+.glossary-dialog .w-dialog-panel {
+  width: 100%;
+  max-height: calc(100vh - 48px);
+  border: 1px solid #dee2e6;
+  border-radius: 10px;
+  background-color: #fff;
+  color: #212529;
+
+  @at-root .body--dark & {
+    border-color: #4a4a46;
+    background-color: #262624;
+    color: rgb(255 255 255 / 0.9);
+  }
+
+  .glossary-panel--form {
+    padding: 24px;
+  }
+
+  .glossary-term-name {
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .glossary-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// -> Fields in the dialog: the label above, the box around the control alone, the hint beneath
+.glossary-dialog .w-dialog-panel {
+  .w-field {
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+
+  .w-field-label {
+    display: block;
+    margin-bottom: 4px;
+    color: #495057;
+    font-size: 13px;
+    font-weight: 500;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.75);
+    }
+  }
+
+  .w-field-well {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    background-color: #fff;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+      background-color: #2b2b29;
+    }
+
+    &:focus-within {
+      border-color: #339af0;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25);
+    }
+  }
+
+  .w-field-help {
+    margin-top: 4px;
+    color: #868e96;
+    font-size: 12px;
+  }
+}
+
+// -> Only the control's own box takes the focus ring, never the whole field with its label and hint
+.glossary-dialog .w-dialog-panel .w-field,
+.glossary-dialog .w-dialog-panel .w-field:focus-within,
+.glossary-dialog .w-dialog-panel .w-field.w-field--focused {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+// -> The rest of the dialog, flat: captions as the field labels, a hairline page picker, quiet switches
+.glossary-dialog .w-dialog-panel {
+  // -> The title row stays put, a hairline under it
+  .glossary-panel--form > div:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    margin: -24px -24px 16px;
+    padding: 16px 24px;
+    border-bottom: 1px solid #e9ecef;
+    background-color: #fff;
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+      background-color: #262624;
+    }
+  }
+
+  .text-subtitle2 {
+    color: #495057;
+    font-size: 13px;
+    font-weight: 500;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.75);
+    }
+  }
+
+  .text-caption {
+    color: #868e96 !important;
+    font-size: 12px;
+  }
+
+  .glossary-doc-picker {
+    min-height: 36px;
+    padding: 0 8px 0 12px;
+    border: 1px solid #dee2e6 !important;
+    border-radius: 6px;
+    background-color: #fff !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46 !important;
+      background-color: #2b2b29 !important;
+    }
+
+    .font-robotomono {
+      font-family: inherit;
+      font-size: 14px;
+    }
+  }
+
+  .glossary-reference-row {
+    gap: 8px;
+  }
+
+  .glossary-toggle {
+    border-radius: 6px;
+    overflow: hidden;
+
+    .w-btn,
+    .w-btn-toggle__segment {
+      min-height: 28px;
+      padding: 0 12px !important;
+      font-size: 13px;
+    }
+  }
+
+  .glossary-flags {
+    border: 0 !important;
+    border-top: 1px solid #e9ecef !important;
+    border-radius: 0;
+    margin-top: 8px;
+
+    @at-root .body--dark & {
+      border-top-color: #3a3a37 !important;
+    }
+
+    .w-item {
+      padding: 12px 0;
+    }
+
+    .w-item + .w-item {
+      border-top: 1px solid #f1f3f5;
+
+      @at-root .body--dark & {
+        border-top-color: #323230;
+      }
+    }
+
+    .w-item-label {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .w-item-label--caption {
+      font-size: 12px;
+      font-weight: 400;
     }
   }
 }

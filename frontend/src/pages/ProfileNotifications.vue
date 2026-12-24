@@ -1,5 +1,5 @@
 <template>
-  <w-page class="py-4">
+  <w-page class="profile-notifications py-4">
     <div class="w-section-header">{{ t('profile.notifications') }}</div>
     <div class="px-4 pt-4">
       <div class="text-body2">{{ t('profile.notificationsInfo') }}</div>
@@ -236,3 +236,24 @@ async function stopAllEmail() {
 
 onMounted(load)
 </script>
+
+<style lang="scss">
+/* -> Flat headings over a hairline, as the inbox has them, rather than a blue gradient band */
+.profile-notifications .w-section-header {
+  padding: 0 16px 10px;
+  border-bottom: 1px solid #e9ecef;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 600;
+
+  &::before,
+  &::after {
+    display: none;
+  }
+
+  @at-root .body--dark & {
+    border-bottom-color: #3a3a37;
+  }
+}
+</style>

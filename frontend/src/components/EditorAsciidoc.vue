@@ -372,6 +372,7 @@ import {
 } from '@/helpers/asciidocBlocks'
 import { findImages, imageValues, writeImage } from '@/helpers/asciidocImages'
 import { ASCIIDOC_LANGUAGE_ID, registerAsciidocLanguage } from '@/helpers/monacoAsciidoc'
+import { asciidocLink, pasteLinkInMonaco } from '@/helpers/pasteLink'
 
 import EditorCodeBlockMenu from '@/components/EditorCodeBlockMenu.vue'
 import EditorContentsPane from '@/components/EditorContentsPane.vue'
@@ -1451,6 +1452,9 @@ function hasFiles(transfer) {
   answered those pastes with a screenshot would be infuriating.
 */
 function onEditorPaste(event) {
+  if (pasteLinkInMonaco(editor, event, asciidocLink)) {
+    return
+  }
   if (!hasFiles(event.clipboardData)) {
     return
   }
@@ -1573,10 +1577,10 @@ onMounted(async () => {
     inherit: true,
     rules: [],
     colors: {
-      'editor.background': '#070a0d',
-      'editor.lineHighlightBackground': '#0d1117',
+      'editor.background': '#262624',
+      'editor.lineHighlightBackground': '#2b2b29',
       'editorLineNumber.foreground': '#546e7a',
-      'editorGutter.background': '#0d1117'
+      'editorGutter.background': '#2b2b29'
     }
   })
 

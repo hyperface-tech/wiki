@@ -399,6 +399,11 @@ export const comments = pgTable(
      */
     meta: jsonb().notNull().default({}),
     /**
+     * What the thread is about, from `COMMENT_LABELS` in `models/comments.ts`: a question, a bug, a
+     * decision. Only on a comment that starts a thread -- a reply is part of its thread's subject.
+     */
+    labels: jsonb().$type<string[]>().notNull().default([]),
+    /**
      * When it was deleted, for a comment kept as a placeholder because it has replies. Null for every
      * comment that is still there. See the note on the table.
      */
@@ -453,6 +458,46 @@ export const commentAnnotations = pgTable(
     updatedAt: timestamp().notNull().defaultNow()
   },
   (table) => [index('commentAnnotations_commentId_idx').on(table.commentId, table.position)]
+)
+
+/**
+ * Who reacted to a comment, and with what: one row per person and emoji, from `COMMENT_REACTIONS` in
+ * `models/comments.ts`. Signed-in readers only -- a guest has no identity to count once, or to take a
+ * reaction back by. Goes with the comment and with the account.
+ */
+export const commentReactions = pgTable(
+  'commentReactions',
+  {
+    commentId: uuid()
+      .notNull()
+      .references(() => comments.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emoji: varchar({ length: 16 }).notNull(),
+    createdAt: timestamp().notNull().defaultNow()
+  },
+  (table) => [primaryKey({ columns: [table.commentId, table.userId, table.emoji] })]
+)
+
+/**
+ * Who reacted to a page, and with what: one row per person and emoji, from `COMMENT_REACTIONS` in
+ * `models/comments.ts` -- the same short set a comment takes. Signed-in readers only, for the reason
+ * `commentReactions` gives. Not part of a page version: a reaction is about the page as it is read.
+ */
+export const pageReactions = pgTable(
+  'pageReactions',
+  {
+    pageId: uuid()
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emoji: varchar({ length: 16 }).notNull(),
+    createdAt: timestamp().notNull().defaultNow()
+  },
+  (table) => [primaryKey({ columns: [table.pageId, table.userId, table.emoji] })]
 )
 
 // FEEDBACK STATUSES -------------------
@@ -1200,6 +1245,11 @@ export const notifications = pgTable(
 
 // PAGES ------------------------------
 export const pagePublishStateEnum = pgEnum('pagePublishState', ['draft', 'published', 'scheduled'])
+/**
+ * How far a page's content has got: being written, waiting for somebody to look it over, or checked.
+ * Not `publishState`, which is whether readers can see the page at all.
+ */
+export const pageStatusEnum = pgEnum('pageStatus', ['draft', 'readyForReview', 'verified'])
 export const pages = pgTable(
   'pages',
   {
@@ -1285,6 +1335,13 @@ export const pages = pgTable(
      * as fresh content to every lifecycle rule counting days since something.
      */
     lastReviewedAt: timestamp(),
+    /**
+     * The page's status and who last set it, and when. Not content: setting it records no version and
+     * restoring one leaves it as it is (`EXCLUDED_FROM_META`).
+     */
+    status: pageStatusEnum('status').notNull().default('draft'),
+    statusUpdatedAt: timestamp(),
+    statusUpdatedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
     /**
      * The banner a lifecycle rule put over the article, `{ message, icon, ruleId, setAt }`, until
      * somebody marks the page reviewed. Not content: setting it records no version and moves nothing.
@@ -1956,6 +2013,9 @@ export const tree = pgTable(
       .notNull()
       .default(sql`ARRAY[]::text[]`),
     meta: jsonb().notNull().default({}),
+    // -> Where the sidebar lists it among its siblings, set by dragging it there. Null until then,
+    //    which lists it after every placed sibling, alphabetically
+    position: integer(),
     createdAt: timestamp().notNull().defaultNow(),
     updatedAt: timestamp().notNull().defaultNow(),
     siteId: uuid()

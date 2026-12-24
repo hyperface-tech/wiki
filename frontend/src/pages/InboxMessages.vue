@@ -3,16 +3,12 @@
     <div class="w-section-header flex items-center">
       <span>{{ t('inbox.inbox') }}</span>
       <w-space />
-      <!--
-        -> A dark tab notched into the card's top right corner, so its controls are drawn for a dark
-           surface in both themes. See `.inbox-tab` for how it fills the corner without growing the
-           heading.
-      -->
+      <!-- -> The section's controls, on the right of its title -->
       <div v-if="siteStore.features.notifications" class="inbox-tab">
         <w-toggle
           v-model="notificationsStore.unreadOnly"
+          flat
           dense
-          dark
           class="mr-4"
           :label="t(`inbox.unreadOnly`)"
           @update:model-value="reload" />
@@ -26,7 +22,7 @@
             dense
             round
             icon="mdi:email-open-multiple-outline"
-            color="white"
+            color="grey"
             :aria-label="t(`inbox.markAllRead`)"
             :disable="notificationsStore.unread < 1"
             @click="markAllRead" />
@@ -38,7 +34,7 @@
           dense
           round
           icon="la:cog"
-          color="grey-4"
+          color="grey"
           to="/_profile/notifications"
           :aria-label="t(`inbox.settings`)">
           <w-tooltip>{{ t('inbox.settings') }}</w-tooltip>
@@ -46,17 +42,14 @@
       </div>
     </div>
     <div class="p-4">
-      <w-banner
-        v-if="!siteStore.features.notifications"
-        rounded
-        :class="dark.isActive ? `bg-dark-4 text-grey-4` : `bg-grey-2 text-grey-8`">
+      <w-banner v-if="!siteStore.features.notifications" class="inbox-empty" rounded>
         {{ t('inbox.notificationsOff') }}
       </w-banner>
       <w-banner
         v-else-if="notificationsStore.listLoaded && notificationsStore.entries.length < 1"
-        rounded
-        :class="dark.isActive ? `bg-dark-4 text-grey-4` : `bg-grey-2 text-grey-8`">
-        <div>
+        class="inbox-empty"
+        rounded>
+        <div class="inbox-empty-title">
           {{ notificationsStore.unreadOnly ? t('inbox.noneUnread') : t('inbox.none') }}
         </div>
         <div class="text-caption mt-1 opacity-70">{{ t('inbox.noneHint') }}</div>
@@ -64,7 +57,7 @@
       <template v-else>
         <template v-for="group of groups" :key="group.key">
           <div class="inbox-day text-caption">{{ group.label }}</div>
-          <w-list bordered separator class="mb-4">
+          <w-list class="inbox-list mb-6">
             <w-item
               v-for="entry of group.entries"
               :key="entry.id"
@@ -73,8 +66,8 @@
               @click="open(entry)">
               <w-item-section avatar>
                 <w-avatar
-                  :color="entry.isRead ? `grey-5` : `primary`"
-                  text-color="white"
+                  class="inbox-entry-icon"
+                  :class="{ 'is-read': entry.isRead }"
                   rounded
                   size="36px">
                   <w-icon :name="iconOf(entry)" size="20px" />
@@ -126,7 +119,7 @@
                   <!-- -> `.stop` on both, so acting on an entry does not also follow it -->
                   <w-btn
                     v-if="!entry.isRead"
-                    class="acrylic-btn"
+                    class="inbox-entry-action"
                     flat
                     dense
                     icon="mdi:email-open-outline"
@@ -136,7 +129,7 @@
                     <w-tooltip>{{ t('inbox.markRead') }}</w-tooltip>
                   </w-btn>
                   <w-btn
-                    class="acrylic-btn ml-2"
+                    class="inbox-entry-action ml-1"
                     flat
                     dense
                     icon="mdi:close"
@@ -171,7 +164,6 @@ import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 
-import { useDark } from '@/composables/dark'
 import { useMeta } from '@/composables/meta'
 import { notify } from '@/composables/notify'
 import { apiErrorMessage } from '@/helpers/apiError'
@@ -192,13 +184,19 @@ import { useUserStore } from '@/stores/user'
  */
 
 /** The categories whose entries lead to a page's discussion rather than to the page itself. */
-const DISCUSSION_CATEGORIES = new Set(['watchedPageComment', 'commentReply', 'mention'])
+const DISCUSSION_CATEGORIES = new Set([
+  'watchedPageComment',
+  'commentReply',
+  'commentLinked',
+  'mention'
+])
 
 /** The picture beside each kind of entry. Literal names, so that the build bundles them. */
 const ICONS = {
   watchedPage: 'mdi:file-document-edit-outline',
   watchedPageComment: 'mdi:comment-text-outline',
   commentReply: 'mdi:reply-outline',
+  commentLinked: 'mdi:link-variant',
   mention: 'mdi:at',
   feedbackStatus: 'mdi:lightbulb-on-outline',
   reviewRequested: 'mdi:clipboard-check-outline',
@@ -206,10 +204,6 @@ const ICONS = {
   pageCreated: 'mdi:file-plus-outline',
   pageDeleted: 'mdi:file-remove-outline'
 }
-
-// COMPOSABLES
-
-const dark = useDark()
 
 // ROUTER
 
@@ -365,97 +359,11 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-/*
-  The header's controls, as a folder tab hanging off the card's top edge.
-
-  It stretches to the header's height and then pulls out past it with negative margins: up through
-  the page's `py-4` to the card's top edge, right through the heading's 16px padding to the card's
-  side, and down through its 6px padding to the hairline. Negative margins take nothing from the
-  line it sits on, so the heading stays exactly as tall as on the other inbox sections -- level
-  with the rail's first item.
-
-  The angled edge is a mask on a piece hung off its left rather than a `clip-path` on the tab
-  itself, which would also clip the card's corner radius and the buttons' focus rings. Its path
-  rounds the free corner at the foot of the slant, and flares the top of it into the card's edge
-  the way a browser tab meets its strip; `::after` is the same flare where the tab's bottom meets
-  the card's right side. The mask is stretched to the tab's height, which is the 48 its viewBox
-  is drawn at to within a pixel, so the curves come out round.
-*/
 .inbox-tab {
-  --inbox-tab-bg: #{$dark-2};
-
-  position: relative;
-  align-self: stretch;
   display: flex;
   align-items: center;
-  margin: -16px -16px -6px 0;
-  padding: 0 12px 0 4px;
-  border-top-right-radius: 7px;
-  background-color: var(--inbox-tab-bg);
-  color: #fff;
-
-  // -> Overlaps the tab by a pixel, so no seam of the card shows through between the two
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    right: calc(100% - 1px);
-    width: 36px;
-    background-color: var(--inbox-tab-bg);
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 48' preserveAspectRatio='none'%3E%3Cpath d='M0 0H36V48H32Q26 48 23.7 42.5L8.3 5.5Q6 0 0 0Z'/%3E%3C/svg%3E")
-      no-repeat 0 0 / 100% 100%;
-  }
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 100%;
-    right: 0;
-    width: 6px;
-    height: 6px;
-    background: radial-gradient(circle at 0 100%, transparent 6px, var(--inbox-tab-bg) 6.5px);
-  }
-
-  // -> A shade up from the card in dark mode, where `dark-2` is barely apart from `dark-3`
-  @at-root .body--dark & {
-    --inbox-tab-bg: #{$dark-1};
-  }
-
-  /*
-    Below 900px the inbox layout puts its section bar above this page (`$nav-collapse-max` there), so
-    the corner the tab fills is no longer the card's rounded one, and the tab's own radius would leave
-    a notch against the bar.
-  */
-  @media (max-width: 899.98px) {
-    border-top-right-radius: 0;
-  }
-}
-
-.inbox-day {
-  margin: 0 0 8px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: $grey-7;
-
-  @at-root .body--dark & {
-    color: $grey-5;
-  }
-}
-
-.inbox-entry--unread {
-  background: linear-gradient(to right, rgba($primary, 0.08), transparent);
-
-  @at-root .body--dark & {
-    background: linear-gradient(to right, rgba($primary, 0.18), transparent);
-  }
-}
-
-.inbox-excerpt {
-  font-style: italic;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  align-self: center;
+  font-size: 14px;
+  font-weight: 400;
 }
 </style>

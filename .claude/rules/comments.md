@@ -10,6 +10,8 @@ paths:
   - "frontend/src/renderers/comment.js"
   - "frontend/src/helpers/annotations.js"
   - "frontend/src/helpers/commentsEmbed.js"
+  - "frontend/src/helpers/commentThreads.js"
+  - "frontend/src/components/PageSelectionComment.vue"
 ---
 
 # Comments
@@ -104,6 +106,18 @@ delete anybody's. The two are not interchangeable and neither implies the other.
   is the author's, `review:pages`' or `manage:comments`'; rewriting its note follows the comment's
   own edit rule. Deleting the last annotation of a comment with no text of its own deletes the
   comment too, in the same transaction and the same way its author would (`removeAnnotation`).
+- **Reactions and labels.** A comment carries `reactions` (rows in `commentReactions`, one per
+  account and emoji, from the fixed `COMMENT_REACTIONS` set; an account holding `write:comments`,
+  never a guest) and a thread's first comment carries `labels` (a column, from `COMMENT_LABELS`; set
+  by whoever may resolve its annotations). Both lists are mirrored in
+  `frontend/src/helpers/commentThreads.js` and must change together. `PageCommentReactions.vue` and
+  `PageCommentLabels.vue` draw them in the Talk view and the margin alike.
+- **The margin beside the article** (`PageAnnotationsLayer.vue`, wide windows): every annotation as
+  a card level with its passage, the one in focus opening into its whole thread
+  (`PageAnnotationThread.vue` -- replies, reply box, reactions, labels, resolve). Selecting text in
+  the article offers to comment on it directly (`PageSelectionComment.vue`), posting a comment of one
+  annotation. Anything the thread opens over the page is teleported to the body, which is why a
+  pointer-down outside `#app` does not count as leaving it.
 - **The Talk tab is for the built-in provider alone.** `Article` / `Talk` above the content, as on
   Wikipedia, with a count badge that comes with the page (`commentsCount` on the page payload) rather
   than with the comments — it has to be there before the tab is opened. Every other provider draws

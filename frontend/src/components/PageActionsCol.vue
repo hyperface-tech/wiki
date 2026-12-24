@@ -6,15 +6,84 @@
     last group to the bottom.
   -->
   <!--
-    Page Properties keeps the rail's full square; every other button is 48px. The primary action for
-    the page reads as the largest target, and the rest sit quieter beneath it.
+    Quiet 36px icon buttons (`page-rail-btn`), grey until pointed at: Page Properties first, what the
+    page said and says in source next, then its actions, with move, duplicate and delete at the foot.
   -->
   <!--
     At the far end of the page from where its text starts: the right on a left-to-right interface and
     the left on a right-to-left one -- `side`, which the page decides (`pages/Index.vue`). Physical
     order and not `dir`, since the row this sits in is laid out in physical terms throughout.
   -->
+  <!--
+    `menu`: one section of the page bar's ⋯ menu (`PageHeader.vue`), as items, while the page is being
+    read -- the rail is the editor's alone now (`pages/Index.vue`). Same handlers and the same tests
+    for what is offered, so the two forms cannot disagree.
+  -->
+  <!-- -> `copy`: what can be taken away from the page as it stands -->
+  <template v-if="menu === `copy`">
+    <w-item clickable @click="copyLink">
+      <w-item-section avatar><w-icon name="la:link" size="sm" /></w-item-section>
+      <w-item-section>{{ t('common.page.copyLink') }}</w-item-section>
+    </w-item>
+    <w-item v-if="canCopyMarkdown" clickable @click="copyMarkdown">
+      <w-item-section avatar
+        ><w-icon name="mdi:language-markdown-outline" size="sm"
+      /></w-item-section>
+      <w-item-section>{{ t('common.page.copyMarkdown') }}</w-item-section>
+    </w-item>
+  </template>
+  <!-- -> `view`: the page's settings and its other faces -->
+  <template v-else-if="menu === `view`">
+    <w-item
+      v-if="userStore.can(`write:pages`) && !isRedirect"
+      clickable
+      @click="togglePageProperties">
+      <w-item-section avatar><w-icon name="la:pen-nib" size="sm" /></w-item-section>
+      <w-item-section>Page Properties</w-item-section>
+    </w-item>
+    <w-item v-if="showHistory" clickable @click="viewPageHistory">
+      <w-item-section avatar><w-icon name="la:history" size="sm" /></w-item-section>
+      <w-item-section>Page History</w-item-section>
+    </w-item>
+    <w-item v-if="showSource" clickable @click="viewPageSource">
+      <w-item-section avatar><w-icon name="la:code" size="sm" /></w-item-section>
+      <w-item-section>Page Source</w-item-section>
+    </w-item>
+    <template v-if="showPageActions">
+      <w-item v-if="userStore.can(`write:pages`) && canConvert" clickable @click="convertPage">
+        <w-item-section avatar><w-icon name="la:atom" size="sm" /></w-item-section>
+        <w-item-section>{{ t('convertPage.action') }}</w-item-section>
+      </w-item>
+      <w-item v-if="userStore.can(`write:pages`) && hasBody" clickable @click="rerenderPage">
+        <w-item-section avatar><w-icon name="la:magic" size="sm" /></w-item-section>
+        <w-item-section>Rerender Page</w-item-section>
+      </w-item>
+    </template>
+  </template>
+  <!-- -> `move`: where the page is, and a copy of it somewhere else -->
+  <template v-else-if="menu === `move`">
+    <w-item v-if="userStore.can(`manage:pages`)" clickable @click="renamePage">
+      <w-item-section avatar><w-icon name="la:arrow-right" size="sm" /></w-item-section>
+      <w-item-section>{{ t('common.page.moveAction') }}</w-item-section>
+    </w-item>
+    <w-item v-if="canDuplicate" clickable @click="duplicatePage">
+      <w-item-section avatar><w-icon name="la:copy" size="sm" /></w-item-section>
+      <w-item-section>Duplicate Page</w-item-section>
+    </w-item>
+  </template>
+  <!-- -> `delete`, last and on its own, in red -->
+  <template v-else-if="menu === `delete`">
+    <w-item
+      v-if="userStore.can(`delete:pages`)"
+      clickable
+      class="text-negative"
+      @click="deletePage">
+      <w-item-section avatar><w-icon name="la:trash" size="sm" /></w-item-section>
+      <w-item-section>{{ t('common.page.deleteAction') }}</w-item-section>
+    </w-item>
+  </template>
   <div
+    v-else
     class="page-actions flex flex-col items-stretch"
     :class="[
       isLeft ? `order-first page-actions--left` : `order-last`,
@@ -24,26 +93,22 @@
       <!--
         Off for a redirection: the panel is contents, tags, ratings, comments and scripts, all of them
         about a page somebody reads. Disabled rather than hidden, because it is the rail's primary
-        action and the square it occupies is what the rest of the buttons are arranged under.
+        action and the place the rest of the buttons are arranged under.
       -->
       <w-btn
-        class="aspect-square"
+        class="page-rail-btn"
         flat
-        square
-        icon="la:pen-nib"
-        :color="editorStore.isActive ? `white` : `deep-orange-9`"
+        icon="tabler:adjustments-horizontal"
         :disable="isRedirect"
         aria-label="Page Properties"
         @click="togglePageProperties">
         <w-tooltip :anchor="tipAnchor" :self="tipSelf">Page Properties</w-tooltip>
       </w-btn>
       <w-btn
-        class="h-12"
+        class="page-rail-btn"
         v-if="flagsStore.experimental"
         flat
-        square
-        icon="la:project-diagram"
-        :color="editorStore.isActive ? `white` : `deep-orange-9`"
+        icon="tabler:database"
         aria-label="Page Data"
         @click="togglePageData"
         disable>
@@ -51,20 +116,18 @@
       </w-btn>
       <!-- -> Nothing can be pasted or dropped onto a redirection: it is a form, not a document -->
       <w-btn
-        class="h-12"
+        class="page-rail-btn"
+        :class="{ 'has-pending': hasPendingAssets }"
         v-if="editorStore.isActive && !isRedirect"
         flat
-        square
-        color="white"
-        :text-color="hasPendingAssets ? `white` : `deep-orange-3`"
         aria-label="Pending Asset Uploads">
         <!-- Outside the icon for the same reason as the review badge above -->
-        <w-icon name="mdi:image-sync-outline" />
+        <w-icon name="tabler:cloud-upload" size="18px" />
         <w-badge
           class="page-actions-pending-badge"
           v-if="hasPendingAssets"
-          color="white"
-          text-color="orange-9"
+          color="primary"
+          text-color="white"
           rounded
           floating>
           <strong>{{ editorStore.pendingAssets.length * 1 }}</strong>
@@ -85,14 +148,14 @@
             >
             <w-list v-else separator>
               <w-item v-for="item of editorStore.pendingAssets" :key="item.id">
-                <w-item-section side><w-icon name="la:file-image" /></w-item-section>
+                <w-item-section side><w-icon name="tabler:photo" size="16px" /></w-item-section>
                 <w-item-section>{{ item.file.name }}</w-item-section>
                 <w-item-section side>
                   <w-btn
                     class="acrylic-btn"
                     color="negative"
                     round
-                    icon="la:times"
+                    icon="tabler:x"
                     size="xs"
                     flat
                     @click="removePendingAsset(item)" />
@@ -110,7 +173,10 @@
       </w-btn>
       <!-- -> A rule with nothing under it is just a line: the three groups below can each be absent —
               on a redirection, on a page that has never been saved, and inside the editor -->
-      <w-separator class="my-2" v-if="showHistory || showSource || showPageActions" inset />
+      <w-separator
+        class="page-rail-sep"
+        v-if="showHistory || showSource || showPageActions"
+        inset />
     </template>
     <!--
       The three below are all about a page's TEXT: what it used to say, what it says in source, and
@@ -124,12 +190,10 @@
       the button follows it rather than page read access. The API asks the same question.
     -->
     <w-btn
-      class="h-12"
+      class="page-rail-btn"
       v-if="showHistory"
       flat
-      square
-      icon="la:history"
-      :color="editorStore.isActive ? `white` : `grey`"
+      icon="tabler:history"
       aria-label="Page History"
       @click="viewPageHistory">
       <w-tooltip :anchor="tipAnchor" :self="tipSelf">Page History</w-tooltip>
@@ -139,12 +203,10 @@
       and the API answers the overlay behind this button on exactly that permission.
     -->
     <w-btn
-      class="h-12"
+      class="page-rail-btn"
       v-if="showSource"
       flat
-      square
-      icon="la:code"
-      :color="editorStore.isActive ? `white` : `grey`"
+      icon="tabler:code"
       aria-label="Page Source"
       @click="viewPageSource">
       <w-tooltip :anchor="tipAnchor" :self="tipSelf">Page Source</w-tooltip>
@@ -153,14 +215,8 @@
             line drawn for its own sake -->
     <template v-if="showPageActions">
       <!-- -> And only where there is something above to separate it FROM -->
-      <w-separator class="my-2" v-if="showHistory || showSource" inset />
-      <w-btn
-        class="h-12"
-        flat
-        square
-        icon="la:ellipsis-h"
-        :color="editorStore.isActive ? `deep-orange-2` : `grey`"
-        aria-label="Page Actions">
+      <w-separator class="page-rail-sep" v-if="showHistory || showSource" inset />
+      <w-btn class="page-rail-btn" flat icon="tabler:dots" aria-label="Page Actions">
         <w-tooltip :anchor="tipAnchor" :self="tipSelf">Page Actions</w-tooltip>
         <!--
           Literal colour classes, not WIcon's `color` prop: that builds `text-<name>` at runtime and
@@ -168,7 +224,7 @@
           in the inherited text colour rather than the rail's orange.
         -->
         <w-menu
-          class="translucent-menu"
+          class="sidebar-menu"
           :anchor="menuAnchor"
           :self="menuSelf"
           auto-close
@@ -184,7 +240,7 @@
               v-if="userStore.can(`write:pages`) && canConvert"
               @click="convertPage">
               <w-item-section class="items-center" avatar>
-                <w-icon class="text-deep-orange-9" name="la:atom" size="sm" />
+                <w-icon name="tabler:replace" size="16px" />
               </w-item-section>
               <w-item-section
                 ><w-item-label>{{ t('convertPage.action') }}</w-item-label></w-item-section
@@ -194,13 +250,13 @@
                     article, and the endpoint behind this refuses any editor but markdown anyway -->
             <w-item clickable v-if="userStore.can(`write:pages`) && hasBody" @click="rerenderPage">
               <w-item-section class="items-center" avatar>
-                <w-icon class="text-deep-orange-9" name="la:magic" size="sm" />
+                <w-icon name="tabler:refresh" size="16px" />
               </w-item-section>
               <w-item-section><w-item-label>Rerender Page</w-item-label></w-item-section>
             </w-item>
             <w-item clickable disabled v-if="flagsStore.experimental">
               <w-item-section class="items-center" avatar>
-                <w-icon class="text-deep-orange-9" name="la:sun" size="sm" />
+                <w-icon name="tabler:link" size="16px" />
               </w-item-section>
               <w-item-section><w-item-label>View Backlinks</w-item-label></w-item-section>
             </w-item>
@@ -216,34 +272,28 @@
     -->
     <template v-if="!(editorStore.isActive && [`create`, `suggest`].includes(editorStore.mode))">
       <w-btn
-        class="h-12"
+        class="page-rail-btn"
         v-if="canDuplicate"
         flat
-        square
-        icon="la:copy"
-        :color="editorStore.isActive ? `deep-orange-2` : `grey`"
+        icon="tabler:copy"
         aria-label="Duplicate Page"
         @click="duplicatePage">
         <w-tooltip :anchor="tipAnchor" :self="tipSelf">Duplicate Page</w-tooltip>
       </w-btn>
       <w-btn
-        class="h-12"
+        class="page-rail-btn"
         v-if="userStore.can(`manage:pages`)"
         flat
-        square
-        icon="la:share"
-        :color="editorStore.isActive ? `deep-orange-2` : `grey`"
+        icon="tabler:arrow-right-to-arc"
         aria-label="Rename / Move Page"
         @click="renamePage">
         <w-tooltip :anchor="tipAnchor" :self="tipSelf">Rename / Move Page</w-tooltip>
       </w-btn>
       <w-btn
-        class="h-12"
+        class="page-rail-btn is-danger"
         v-if="userStore.can(`delete:pages`)"
         flat
-        square
-        icon="la:trash"
-        :color="editorStore.isActive ? `deep-orange-2` : `grey`"
+        icon="tabler:trash"
         aria-label="Delete Page"
         @click="deletePage">
         <w-tooltip :anchor="tipAnchor" :self="tipSelf">Delete Page</w-tooltip>
@@ -280,6 +330,11 @@ const props = defineProps({
   side: {
     type: String,
     default: 'right'
+  },
+  /** Drawn as one section of the page bar's menu instead of a rail: `copy`, `view`, `move` or `delete`. */
+  menu: {
+    type: String,
+    default: ''
   }
 })
 
@@ -425,6 +480,33 @@ function togglePageData() {
 
 function viewPageHistory() {
   siteStore.$patch({ overlay: 'PageHistory', overlayOpts: {} })
+}
+
+/** The page's address, to paste somewhere. */
+async function copyLink() {
+  await navigator.clipboard.writeText(window.location.href.split('#')[0])
+  notify({ type: 'positive', message: t('common.page.linkCopied') })
+}
+
+/** Copy as Markdown: only a markdown page has Markdown to give, and only to whoever may read its source. */
+const canCopyMarkdown = computed(
+  () => pageStore.editor === 'markdown' && isSaved.value && canViewSource.value
+)
+
+/** The source is not part of an ordinary page load, so it is asked for, as `PageSourceOverlay` does. */
+async function copyMarkdown() {
+  try {
+    const pageData = await API_CLIENT.get(`sites/${siteStore.id}/pages/${pageStore.id}`, {
+      searchParams: { withContent: true }
+    }).json()
+    if (pageData?.content === undefined) {
+      throw new Error(t('pageSource.unavailable'))
+    }
+    await navigator.clipboard.writeText(pageData.content)
+    notify({ type: 'positive', message: t('common.page.markdownCopied') })
+  } catch (err) {
+    notify({ type: 'negative', message: t('common.page.copyFailed'), caption: err.message })
+  }
 }
 
 function viewPageSource() {
@@ -594,7 +676,7 @@ $action-btn-height: 3rem;
   }
 
   @at-root .body--light & {
-    background-color: $grey-3;
+    background-color: #fff;
   }
   @at-root .body--dark & {
     background-color: $dark-4;
@@ -609,13 +691,31 @@ $action-btn-height: 3rem;
     */
     padding-top: 32px;
 
+    // -> White beside a light editor, as the rest of the page is; see `_visual-editor.scss`
     @at-root .body--light & {
-      background-color: $deep-orange-9;
+      padding-top: 0;
+      background-color: #fff;
+      border-inline-start: 1px solid #e9ecef;
     }
+
+    @at-root .body--light &.is-editor .page-actions-mode {
+      color: #adb5bd;
+    }
+    // -> And the dark twin: the rail as it is beside the article, not a strip of orange
     @at-root .body--dark & {
-      background-color: $deep-orange-9;
+      padding-top: 0;
+      background-color: $dark-4;
+      border-inline-start: 1px solid rgb(255 255 255 / 0.08);
+    }
+    @at-root .body--dark &.is-editor .page-actions-mode {
+      color: rgb(255 255 255 / 0.35);
     }
   }
+
+  // -> A column of quiet 36px icon buttons, centred in the rail, as the sidebar's own are
+  align-items: center;
+  gap: 2px;
+  padding-block: 8px;
 
   /* -> Taller than the shell only on a very short window, and then it scrolls rather than clipping */
   overflow-y: auto;
@@ -628,6 +728,46 @@ $action-btn-height: 3rem;
     padding: 1.75rem calc(($rail-width - 24px) / 2) 1.75rem 0;
     color: $deep-orange-3;
     font-weight: 500;
+  }
+
+  .page-rail-btn {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 8px;
+    color: #495057 !important;
+    transition: background-color 0.12s var(--ease-standard);
+
+    &:hover {
+      background-color: #f1f3f5;
+    }
+
+    &.has-pending {
+      color: var(--w-primary, #1a73e8) !important;
+    }
+
+    // -> Only what deletes is coloured, and only as it is pointed at
+    &.is-danger:hover {
+      background-color: rgb(224 49 49 / 0.1);
+      color: #e03131 !important;
+    }
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.7) !important;
+
+      &:hover {
+        background-color: rgb(255 255 255 / 0.08);
+      }
+    }
+  }
+
+  // -> A hairline between the groups, narrower than the rail
+  .page-rail-sep {
+    width: 20px;
+    margin: 6px 0;
+    align-self: center;
   }
 
   &-pending-badge {

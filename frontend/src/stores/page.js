@@ -143,6 +143,17 @@ export function isSavedFieldMutation(mutation) {
   )
 }
 
+/**
+ * The editor a page written with `editor` is opened in. A markdown page is edited in place, in the
+ * Visual editor -- new or existing: both write the same markdown, so the page keeps `markdown` as its
+ * editor and its source format.
+ */
+function inlineEditorFor(editor) {
+  return editor === 'markdown' && useSiteStore().activeEditors.includes('visual')
+    ? 'visual'
+    : editor
+}
+
 export const usePageStore = defineStore('page', {
   state: () => ({
     alias: '',
@@ -188,6 +199,10 @@ export const usePageStore = defineStore('page', {
     lifecycleRules: null,
     /** What a lifecycle rule put over the article, `{ message, icon, ruleId, setAt }`, or null. */
     lifecycleBanner: null,
+    /** How far the content has got -- `draft`, `readyForReview` or `verified` -- and who set it, when. */
+    status: 'draft',
+    statusUpdatedAt: null,
+    statusUpdatedByName: null,
     /** Whether this reader may take the banner down, by marking the page reviewed. */
     canMarkReviewed: false,
     content: '',
@@ -396,6 +411,8 @@ export const usePageStore = defineStore('page', {
           : ''
       return `/_edit/${state.path}${query}`
     },
+    /** The editor Edit and Suggest Edits open -- see `inlineEditorFor`. */
+    inlineEditor: (state) => inlineEditorFor(state.editor),
     editorExitPath: (state) => {
       // -> Prefixed, on a site that brackets its URLs by locale: an unprefixed path is sent to the
       //    PRIMARY locale, so leaving the editor on a page just written in another one landed the
@@ -675,6 +692,9 @@ export const usePageStore = defineStore('page', {
           ownership: null,
           lifecycleRules: null,
           lifecycleBanner: null,
+          status: 'draft',
+          statusUpdatedAt: null,
+          statusUpdatedByName: null,
           canMarkReviewed: false,
           notFound: true,
           // -> Not the previous page's: what the sidebar shows here is the folder's, or what a page here
@@ -797,7 +817,7 @@ export const usePageStore = defineStore('page', {
         originPageId: editorStore.isActive ? editorStore.originPageId : this.id, // Don't replace if already in edit mode
         isActive: true,
         mode: 'create',
-        editor,
+        editor: inlineEditorFor(editor),
         pathChosen: Boolean(path),
         // -> A new page is a new edit, even when it is started from inside an open editor
         lastInsertFolder: null
@@ -920,6 +940,10 @@ export const usePageStore = defineStore('page', {
         ownership: { mode: 'creator', users: [], groups: [] },
         lifecycleRules: [],
         lifecycleBanner: null,
+        // -> Not the page this one was started from: whatever it is made of, a new page is a draft
+        status: 'draft',
+        statusUpdatedAt: null,
+        statusUpdatedByName: null,
         // -> Not the page this one was started from: a copy of a locked page is a new, open one
         isEditLocked: false,
         // -> The page being created is very often the one that was missing, and it is not missing now
@@ -965,6 +989,45 @@ export const usePageStore = defineStore('page', {
      * Nothing is written here. What comes back from the dialog is where the copy should go, and the
      * editor opens on an unsaved page -- so a duplicate nobody saves never existed.
      */
+    /**
+     * PAGE - COPY
+     *
+     * A duplicate saved at once, rather than opened in the editor as `pageDuplicate` does: what the
+     * sidebar's Duplicate makes. The same fields are carried, and the stored render goes up with the
+     * content, post-processed again under the copier's own permissions as any save of theirs is.
+     *
+     * @returns The new page, as the server stored it
+     */
+    async pageCopy({ sourcePageId, title, path, locale }) {
+      const siteStore = useSiteStore()
+      const source = await API_CLIENT.get(`sites/${siteStore.id}/pages/${sourcePageId}`, {
+        searchParams: { withContent: true }
+      }).json()
+      if (!source?.id) {
+        throw new Error('ERR_PAGE_NOT_FOUND')
+      }
+      const resp = unwrap(
+        await API_CLIENT.post(`sites/${siteStore.id}/pages`, {
+          json: {
+            ...pick(source, DUPLICATED_PAGE_PROPS),
+            relations: (source.relations ?? []).map((r) =>
+              pick(r, ['id', 'position', 'label', 'caption', 'icon', 'target'])
+            ),
+            path,
+            title,
+            locale,
+            editor: source.editor,
+            content: source.content,
+            render: source.render,
+            description: source.description
+          }
+        }).json()
+      )
+      if (!resp?.page?.id) {
+        throw new Error('ERR_CREATED_PAGE_NOT_FOUND')
+      }
+      return resp.page
+    },
     async pageDuplicate({ sourcePageId, title, path, locale }) {
       const siteStore = useSiteStore()
       try {
@@ -1156,7 +1219,7 @@ export const usePageStore = defineStore('page', {
       editorStore.$patch({
         isActive: true,
         mode: 'suggest',
-        editor: this.editor,
+        editor: this.inlineEditor,
         lastChangeTimestamp: curDate,
         lastSaveTimestamp: curDate
       })
@@ -1248,7 +1311,7 @@ export const usePageStore = defineStore('page', {
       editorStore.$patch({
         isActive: true,
         mode: 'edit',
-        editor: this.editor
+        editor: this.inlineEditor
       })
     },
     /**
@@ -1270,6 +1333,30 @@ export const usePageStore = defineStore('page', {
       // -> As a `$patch` object, never a direct assignment: the properties panel counts every other
       //    mutation of this store as an edit waiting to be saved, and tells this one apart by its keys
       this.$patch({ isEditLocked: resp.isEditLocked })
+    },
+    /**
+     * PAGE - SET STATUS
+     *
+     * Applied at once, like the lock: a status says how far the content has got, and is not something
+     * the page's save carries. Needs `write:pages` on the page, and `review:pages` for `verified`,
+     * which the server checks.
+     *
+     * @param {'draft'|'readyForReview'|'verified'} status
+     */
+    async pageSetStatus(status) {
+      const siteStore = useSiteStore()
+      const userStore = useUserStore()
+      const resp = unwrap(
+        await API_CLIENT.put(`sites/${siteStore.id}/pages/${this.id}/status`, {
+          json: { status }
+        }).json()
+      )
+      // -> A `$patch` object for the reason `pageSetEditLock` gives
+      this.$patch({
+        status: resp.status,
+        statusUpdatedAt: resp.statusUpdatedAt,
+        statusUpdatedByName: userStore.name
+      })
     },
     /**
      * PAGE - LOAD SOURCE ONLY
@@ -1478,7 +1565,8 @@ export const usePageStore = defineStore('page', {
               ...body,
               locale: this.locale,
               path: this.path,
-              editor: editorStore.editor
+              // -> The page's own kind, which the editor holding it may not be: see `inlineEditorFor`
+              editor: this.editor
             }
           }).json()
         )

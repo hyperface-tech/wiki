@@ -47,6 +47,7 @@ export const AUDIT_ACTIONS = {
     'unlockPage',
     'lockPageEdits',
     'unlockPageEdits',
+    'setPageStatus',
     'watchPage',
     'unwatchPage',
     'ratePage',
@@ -58,6 +59,7 @@ export const AUDIT_ACTIONS = {
     'createFolder',
     'updateFolder',
     'moveFolder',
+    'reorderPages',
     'duplicateFolder',
     'setFolderColor',
     'deleteFolder',
@@ -74,7 +76,10 @@ export const AUDIT_ACTIONS = {
     'updateAnnotation',
     'resolveAnnotation',
     'reopenAnnotation',
-    'deleteAnnotation'
+    'deleteAnnotation',
+    'setCommentLabels',
+    'reactToComment',
+    'unreactToComment'
   ],
   glossary: ['createGlossaryTerm', 'updateGlossaryTerm', 'deleteGlossaryTerm'],
   auth: [

@@ -393,4 +393,286 @@ $nav-shrink-max: 1199.98px;
 body.body--dark {
   background-color: $dark-6;
 }
+
+/*
+  Flat, as the rest of the app now is: the page's own background rather than a dark backdrop with a
+  floating card, a hairline instead of a shadow, and the active row a quiet tint instead of a blue
+  gradient. Declared last so it replaces what the layout above set, and the narrow-screen rules (which
+  only move things around) keep working.
+*/
+.layout-inbox {
+  background-color: #fff;
+
+  @at-root .body--dark & {
+    background-color: #262624;
+  }
+
+  &:before,
+  &:after {
+    display: none;
+  }
+
+  &-card {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    min-height: 100%;
+
+    @at-root .body--light & {
+      background-color: #fff;
+    }
+    @at-root .body--dark & {
+      background-color: #262624;
+    }
+  }
+
+  &-sd {
+    flex: 0 0 240px;
+    border-radius: 0;
+    padding: 12px 8px;
+    box-shadow: none;
+
+    @at-root .body--light & {
+      background-color: #f8f9fa;
+      border-right: 1px solid #e9ecef;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29;
+      border-right: 1px solid #3a3a37;
+    }
+
+    .w-list .w-item {
+      min-height: 34px;
+      margin-bottom: 2px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 400;
+      transition: background-color 0.15s var(--ease-standard);
+
+      &:hover {
+        background-color: rgb(0 0 0 / 0.05);
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.08);
+        }
+      }
+
+      &:active {
+        background-color: rgb(0 0 0 / 0.09);
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.14);
+        }
+      }
+
+      &.is-active {
+        background: #e7f5ff;
+        color: #1971c2;
+        font-weight: 500;
+
+        @at-root .body--dark & {
+          background: rgb(77 171 247 / 0.16);
+          color: #74c0fc;
+        }
+
+        .w-icon,
+        iconify-icon {
+          color: inherit;
+        }
+      }
+    }
+  }
+
+  .w-page {
+    border-left: 0;
+    max-width: 980px;
+    padding: 24px 32px;
+  }
+
+  // -> The section title: plain and large, over a hairline, not a blue gradient band
+  .w-section-header,
+  .w-page .w-section-header {
+    margin: 0 0 16px;
+    padding: 0 0 12px;
+    border-bottom: 1px solid #e9ecef;
+    background: none;
+    color: inherit;
+    font-size: 20px;
+    font-weight: 600;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+    }
+  }
+}
+
+/* -> What the inbox's sections list: day headings, rows, the unread mark, and the empty state */
+.layout-inbox {
+  .inbox-day {
+    margin: 20px 0 8px;
+    padding: 0 4px;
+    color: #868e96;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.5);
+    }
+  }
+
+  .inbox-list {
+    border: 1px solid #e9ecef;
+    border-radius: 10px;
+    overflow: hidden;
+
+    @at-root .body--dark & {
+      border-color: #3a3a37;
+    }
+
+    .w-item {
+      position: relative;
+      align-items: flex-start;
+      padding: 12px 16px;
+      border-top: 1px solid #f1f3f5;
+      transition: background-color 0.15s var(--ease-standard);
+
+      @at-root .body--dark & {
+        border-top-color: #323230;
+      }
+
+      &:first-child {
+        border-top: 0;
+      }
+
+      &.q-item--clickable,
+      &.w-item--clickable,
+      &[role='link'],
+      &[tabindex='0'] {
+        &:hover {
+          background-color: #f8f9fa;
+
+          @at-root .body--dark & {
+            background-color: rgb(255 255 255 / 0.05);
+          }
+        }
+      }
+    }
+
+    // -> Unread: a blue dot at the left edge and a faint tint, instead of only a bright icon
+    .inbox-entry--unread {
+      background-color: #f3f9ff;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.07);
+      }
+
+      &::before {
+        content: '';
+        position: absolute;
+        top: 24px;
+        left: 6px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background-color: #228be6;
+      }
+    }
+  }
+
+  .inbox-entry-icon {
+    background-color: #e7f5ff !important;
+    color: #1971c2 !important;
+
+    &.is-read {
+      background-color: #f1f3f5 !important;
+      color: #868e96 !important;
+    }
+
+    @at-root .body--dark & {
+      background-color: rgb(77 171 247 / 0.18) !important;
+      color: #74c0fc !important;
+
+      &.is-read {
+        background-color: rgb(255 255 255 / 0.08) !important;
+        color: rgb(255 255 255 / 0.5) !important;
+      }
+    }
+  }
+
+  .inbox-excerpt {
+    margin-top: 2px;
+    padding-left: 10px;
+    border-left: 2px solid #dee2e6;
+    color: #495057;
+
+    @at-root .body--dark & {
+      border-left-color: #4a4a46;
+      color: rgb(255 255 255 / 0.7);
+    }
+  }
+
+  // -> Actions appear with the row's hover or focus, and stay on touch screens
+  .inbox-entry-action {
+    color: #868e96 !important;
+    border-radius: 6px !important;
+
+    &:hover {
+      background-color: #e9ecef !important;
+      color: #212529 !important;
+    }
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.55) !important;
+
+      &:hover {
+        background-color: rgb(255 255 255 / 0.12) !important;
+        color: #fff !important;
+      }
+    }
+  }
+
+  @media (hover: hover) {
+    .inbox-list .w-item .inbox-entry-action {
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+
+    .inbox-list .w-item:hover .inbox-entry-action,
+    .inbox-list .w-item:focus-within .inbox-entry-action {
+      opacity: 1;
+    }
+  }
+
+  .inbox-empty {
+    padding: 40px 16px;
+    border: 1px dashed #dee2e6;
+    border-radius: 10px;
+    background: none !important;
+    color: #868e96 !important;
+    text-align: center;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+      color: rgb(255 255 255 / 0.55) !important;
+    }
+
+    .inbox-empty-title {
+      color: #343a40;
+      font-size: 15px;
+      font-weight: 500;
+
+      @at-root .body--dark & {
+        color: rgb(255 255 255 / 0.85);
+      }
+    }
+  }
+}
 </style>

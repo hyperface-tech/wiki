@@ -537,4 +537,144 @@ onMounted(async () => {
     overflow-wrap: anywhere;
   }
 }
+
+// -> Flat, as the rest of the app: hairlines instead of tinted bands, a blue wash for the chosen row
+.link-picker {
+  box-shadow: none !important;
+
+  // -> One tab reads as an underlined heading, not a raised pill in a tray
+  .w-tabs {
+    margin: 0 !important;
+    padding: 0 16px;
+    gap: 16px;
+    border-radius: 0;
+    background: none !important;
+    border-bottom: 1px solid #e9ecef;
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+    }
+  }
+
+  .w-tab {
+    min-height: 40px;
+    padding: 0 2px;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none !important;
+    box-shadow: none !important;
+    color: #868e96 !important;
+    font-size: 14px;
+    font-weight: 500;
+
+    &.w-tab--active {
+      border-bottom-color: #1c7ed6;
+      color: #1971c2 !important;
+
+      @at-root .body--dark & {
+        border-bottom-color: #4dabf7;
+        color: #74c0fc !important;
+      }
+    }
+  }
+
+  .w-separator {
+    display: none;
+  }
+
+  &-tree {
+    border-right: 1px solid #e9ecef;
+
+    @at-root .body--light & {
+      background-color: #f8f9fa;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29;
+      border-right-color: #3a3a37;
+    }
+  }
+
+  .treeview-label {
+    min-height: 34px;
+    margin: 1px 8px;
+    border-radius: 6px;
+    font-size: 14px;
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.12);
+    }
+
+    &.active {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+
+      .treeview-label-text,
+      .w-icon:not([data-icon^='img']) {
+        color: #1971c2 !important;
+      }
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.16) !important;
+
+        .treeview-label-text,
+        .w-icon:not([data-icon^='img']) {
+          color: #74c0fc !important;
+        }
+      }
+    }
+  }
+
+  &-list {
+    padding: 8px;
+
+    > .w-item {
+      min-height: 40px;
+      margin: 1px 0;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 14px;
+
+      &:hover {
+        background-color: rgb(128 128 128 / 0.1);
+      }
+
+      .w-item-label--caption {
+        font-size: 12px;
+      }
+
+      &.active {
+        background-color: #e7f5ff;
+        color: #1971c2;
+
+        .w-item-label--caption {
+          color: #4dabf7;
+        }
+
+        @at-root .body--dark & {
+          background-color: rgb(77 171 247 / 0.16);
+          color: #74c0fc;
+        }
+      }
+    }
+  }
+
+  // -> The footer: the chosen target as a hairline-topped strip
+  > .w-card-section:last-of-type {
+    border-top: 1px solid #e9ecef;
+
+    @at-root .body--dark & {
+      border-top-color: #3a3a37;
+    }
+  }
+
+  .card-actions {
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid #e9ecef;
+
+    @at-root .body--dark & {
+      border-top-color: #3a3a37;
+    }
+  }
+}
 </style>

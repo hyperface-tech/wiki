@@ -95,6 +95,7 @@
   "devDependencies": {
     "@iconify-json/la": "1.2.1",
     "@iconify-json/mdi": "1.2.3",
+    "@iconify-json/tabler": "1.2.51",
     "@vitejs/plugin-vue": "6.0.10",
     "js-yaml": "5.5.0",
     "npm-check-updates": "23.1.1",

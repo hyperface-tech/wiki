@@ -679,4 +679,80 @@ onUnmounted(() => {
     }
   }
 }
+
+/*
+  Flat, as the rest of the app now is: the page's own background in place of the dark band and floating
+  cards, hairlines for rules, and the pages a person wrote as the same plain rows the search page draws,
+  with grey tag tiles.
+*/
+.layout-userprofile {
+  @at-root .body--light & {
+    background-color: #fff;
+  }
+  @at-root .body--dark & {
+    background-color: #262624;
+  }
+
+  &:before,
+  &:after {
+    display: none;
+  }
+
+  &-card {
+    border-radius: 0;
+    box-shadow: none !important;
+    background: none !important;
+    border-bottom: 1px solid #e9ecef;
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+    }
+  }
+
+  .w-tabs {
+    background: none !important;
+    border-bottom: 1px solid #e9ecef;
+    border-radius: 0;
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+    }
+  }
+
+  .w-item {
+    border-radius: 8px;
+    transition: background-color 0.15s var(--ease-standard);
+
+    &:hover {
+      background-color: #f8f9fa;
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.05);
+      }
+    }
+  }
+
+  .w-avatar[class*='rounded'],
+  .w-item-section--avatar .w-avatar {
+    background-color: #e7f5ff !important;
+    color: #1971c2 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(77 171 247 / 0.18) !important;
+      color: #74c0fc !important;
+    }
+  }
+
+  .w-chip {
+    border: 0;
+    border-radius: 6px;
+    background-color: #f1f3f5 !important;
+    color: #495057 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1) !important;
+      color: rgb(255 255 255 / 0.8) !important;
+    }
+  }
+}
 </style>

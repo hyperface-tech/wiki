@@ -4,7 +4,7 @@
       <div class="flex flex-nowrap">
         <w-toolbar style="height: 64px">
           <w-btn dense flat to="/">
-            <w-avatar size="34px" square><img src="/_assets/logo-wikijs.svg" /></w-avatar>
+            <w-avatar size="34px" square><img src="/_assets/logo-hyperface.svg" /></w-avatar>
           </w-btn>
           <!-- -> Same cell as the site title in `HeaderNav`, so the name does not shift sideways when
                   moving between the admin and the site -->

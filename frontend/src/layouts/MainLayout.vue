@@ -46,65 +46,22 @@
             {{ t('common.sidebar.browse') }}
           </w-tooltip>
         </w-btn>
-        <w-space />
-        <w-btn
-          v-if="showEditNav"
-          class="py-1"
-          flat
-          icon="la:dharmachakra"
-          color="white"
-          aria-label="Edit Nav"
-          size="sm">
-          <w-menu ref="navEditMenuMini" anchor="top right" self="bottom left">
-            <nav-edit-menu
-              :menu-hide-handler="navEditMenuMini.hide"
-              :update-position-handler="navEditMenuMini.updatePosition" />
-          </w-menu>
-          <w-tooltip anchor="center right" self="center left">Edit Nav</w-tooltip>
-        </w-btn>
       </div>
       <template v-else>
-        <div v-if="showSidebarActions" class="sidebar-actions flex flex-nowrap items-stretch">
-          <!-- -> Either button takes the whole row when the other one is off, and the separator only
-               exists to divide the two, so it goes with them -->
-          <template v-if="siteStore.locales.showMenu">
-            <w-btn
-              class="flex-1 px-2"
-              flat
-              dense
-              square
-              icon="la:globe"
-              :label="siteStore.localeAlias(commonStore.locale)"
-              :aria-label="siteStore.localeAlias(commonStore.locale)"
-              size="sm">
-              <locale-selector-menu :offset="[-5, 5]" />
-            </w-btn>
-            <w-separator v-if="canBrowse" class="sidebar-actions-sep" vertical />
-          </template>
-          <w-btn
-            v-if="canBrowse"
-            class="flex-1 px-2"
-            flat
-            dense
-            square
-            icon="la:sitemap"
-            :label="t(`common.sidebar.browse`)"
-            :aria-label="t(`common.sidebar.browse`)"
-            size="sm">
-            <nav-browse-menu :offset="[-5, 5]" />
-          </w-btn>
-        </div>
-        <nav-sidebar />
-        <!-- -> Edit Nav is the whole bar now, so it is also what decides whether there is one -->
-        <w-bar v-if="showEditNav" class="sidebar-footerbtns text-white" dense flush>
-          <w-btn class="flex-1" icon="la:dharmachakra" label="Edit Nav" flat>
-            <w-menu ref="navEditMenu" anchor="top left" self="bottom left" :offset="[0, 10]">
-              <nav-edit-menu
-                :menu-hide-handler="navEditMenu.hide"
-                :update-position-handler="navEditMenu.updatePosition" />
-            </w-menu>
-          </w-btn>
-        </w-bar>
+        <!-- -> Docmost's sidebar: the site and its language, quick links, the site's own menu where it
+             has one, then the page tree -->
+        <sidebar-pages />
+        <div
+          v-if="isWideViewport"
+          class="sidebar-resize-handle"
+          :class="{ 'is-dragging': isResizing, 'is-right': sidebarSide === `right` }"
+          role="separator"
+          aria-orientation="vertical"
+          :aria-valuenow="sidebarFullWidth"
+          :aria-valuemin="SIDEBAR_WIDTH_MIN"
+          :aria-valuemax="SIDEBAR_WIDTH_MAX"
+          @pointerdown="startResize"
+          @dblclick="resetWidth" />
       </template>
     </w-drawer>
     <!--
@@ -165,15 +122,15 @@
       <w-page-scroller
         v-if="isAtLeastTocPanelWidth"
         :scroll-offset="150"
-        :anchor-x="scrollerAnchorX"
+        :anchor-x="null"
         target=".page-container-scrl">
         <w-btn
-          class="corner-btn corner-btn--right"
-          icon="la:arrow-up"
-          :color="scrollerAnchorX ? `sidebar-light` : `primary`"
+          class="scroll-top-btn"
+          icon="tabler:arrow-up"
+          :aria-label="t(`common.page.scrollToTop`)"
+          flat
           round
-          size="md"
-          :unelevated="Boolean(scrollerAnchorX)" />
+          size="sm" />
       </w-page-scroller>
     </w-page-container>
     <main-overlay-dialog />
@@ -201,8 +158,7 @@ import { useUserStore } from '@/stores/user'
 import HeaderNav from '@/components/HeaderNav.vue'
 import LocaleSelectorMenu from '@/components/LocaleSelectorMenu.vue'
 import NavBrowseMenu from '@/components/NavBrowseMenu.vue'
-import NavSidebar from '@/components/NavSidebar.vue'
-import NavEditMenu from '@/components/NavEditMenu.vue'
+import SidebarPages from '@/components/SidebarPages.vue'
 import MainOverlayDialog from '@/components/MainOverlayDialog.vue'
 
 // STORES
@@ -241,8 +197,6 @@ useMeta(() => {
 
 // REFS
 
-const navEditMenu = ref(null)
-const navEditMenuMini = ref(null)
 const siteHeader = ref(null)
 
 // COLLAPSING CHROME
@@ -279,13 +233,6 @@ const SIDEBAR_OVERLAY_BELOW = 1200
  * drawer is in — the scroll-to-top button's anchor and shape, and whether the sidebar needs an opener.
  */
 const isWideViewport = useMinWidth(SIDEBAR_OVERLAY_BELOW)
-
-/**
- * The phone boundary — the `sm` breakpoint from `css/tailwind.css`, and a different question from the one
- * above: that one is about the LAYOUT (has the drawer got a column of its own), this one is about the
- * DEVICE (is there a pointer, and room for an authoring control). See `showEditNav`.
- */
-const isAtLeastSm = useMinWidth(600)
 
 /**
  * At or above 750px, which is where scroll-to-top keeps the bottom-right corner: below it the page view
@@ -334,10 +281,62 @@ const isSidebarMini = computed(() => {
 })
 
 /** Sidebar widths, in px: the full nav, and the icon rail it collapses to. */
-const SIDEBAR_WIDTH = 255
+const SIDEBAR_WIDTH = 280
 const SIDEBAR_WIDTH_MINI = 56
+const SIDEBAR_WIDTH_MIN = 220
+const SIDEBAR_WIDTH_MAX = 480
 
-const sidebarWidth = computed(() => (isSidebarMini.value ? SIDEBAR_WIDTH_MINI : SIDEBAR_WIDTH))
+// -> The reader's own width, kept in the browser; a blocked store just means it is not remembered
+function storedSidebarWidth() {
+  try {
+    const stored = Number.parseInt(localStorage.getItem('sidebarWidth'), 10)
+    return Number.isFinite(stored)
+      ? Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, stored))
+      : SIDEBAR_WIDTH
+  } catch {
+    return SIDEBAR_WIDTH
+  }
+}
+
+const sidebarFullWidth = ref(storedSidebarWidth())
+const isResizing = ref(false)
+
+const sidebarWidth = computed(() =>
+  isSidebarMini.value ? SIDEBAR_WIDTH_MINI : sidebarFullWidth.value
+)
+
+function saveSidebarWidth() {
+  try {
+    localStorage.setItem('sidebarWidth', String(sidebarFullWidth.value))
+  } catch {
+    // -> Not remembered, still resized
+  }
+}
+
+function startResize(ev) {
+  ev.preventDefault()
+  isResizing.value = true
+  const onRight = sidebarSide.value === 'right'
+  const move = (e) => {
+    const next = onRight ? window.innerWidth - e.clientX : e.clientX
+    sidebarFullWidth.value = Math.round(
+      Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, next))
+    )
+  }
+  const stop = () => {
+    isResizing.value = false
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', stop)
+    saveSidebarWidth()
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', stop)
+}
+
+function resetWidth() {
+  sidebarFullWidth.value = SIDEBAR_WIDTH
+  saveSidebarWidth()
+}
 
 /** The edge of the window the sidebar is on, for the interface's locale -- see `siteStore.sidebarSide`. */
 const sidebarSide = computed(() => siteStore.sidebarSide(commonStore.locale))
@@ -365,38 +364,6 @@ const scrollerAnchorX = computed(() => {
 const canBrowse = computed(() => siteStore.features.browse)
 
 // -> The action bar holds only the locale menu and Browse; with both off it would be an empty strip
-const showSidebarActions = computed(() => siteStore.locales.showMenu || canBrowse.value)
-
-/*
-  Whether to offer Edit Nav, in either of the two places the sidebar has for it -- the footer bar of the
-  full panel, and the small cog at the bottom of the icon rail. Two questions:
-
-  Saving from that menu needs `manage:navigation`, so offering it to anyone else only produces a
-  permission error once they press Save.
-
-  And not on a phone, whatever the permission: rearranging a navigation tree is drag-and-drop work in a
-  full-screen overlay, and the sidebar it hangs off is itself a panel the reader has just opened over the
-  page. Same call as the page header's authoring actions, at the same breakpoint -- an editing control
-  that needs a pointer is not offered on a screen that has none.
-*/
-/*
-  `manage:navigation` is a page rule, so this is what the rules grant AT THIS PATH -- read off
-  `pagePermissions` rather than through `userStore.can()`, which also answers for the group-wide list
-  and would say "may manage navigation somewhere". Somewhere is how a button ends up leading to a 403.
-
-  Holding it here buys the MODE at minimum; whether the menu's items are editable too depends on the
-  entry the menu belongs to, which only the server can resolve -- `canEditItems` on the inherited
-  response is what says so, and `NavEditMenu` reads it.
-*/
-const showEditNav = computed(() => {
-  return (
-    // -> A page, or the folder at a path with none: a path with neither has no navigation to set
-    Boolean(pageStore.navEntryId) &&
-    userStore.authenticated &&
-    userStore.pagePermissions.includes('manage:navigation') &&
-    isAtLeastSm.value
-  )
-})
 
 // WATCHERS
 
@@ -419,6 +386,48 @@ function openSidebar() {
 </script>
 
 <style lang="scss">
+// -> The drag handle on the sidebar's inner edge: a thin strip that shows a blue line on hover
+.w-drawer.bg-sidebar:not(.w-drawer--overlay) {
+  position: relative;
+}
+
+.sidebar-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -3px;
+  z-index: 5;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+
+  &.is-right {
+    right: auto;
+    left: -3px;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 2px;
+    width: 2px;
+    background-color: transparent;
+    transition: background-color 0.15s var(--ease-standard);
+  }
+
+  &:hover::after,
+  &.is-dragging::after {
+    background-color: #339af0;
+  }
+}
+
+body:has(.sidebar-resize-handle.is-dragging) {
+  cursor: col-resize;
+  user-select: none;
+}
+
 /*
   The bar's bottom edge is a dark line over a light one, drawn here as a hairline pair rather than as
   this bar's border plus `.sidebar-nav`'s top border: a border stays a whole CSS pixel on a scaled
@@ -481,16 +490,6 @@ function openSidebar() {
 
 .sidebar-mini {
   height: 100%;
-}
-
-/*
-  No background of its own, and nothing sticky: the drawer is the height of the shell and the nav list
-  above scrolls inside itself, so this bar sits at the bottom of the window by being last in the
-  column. WBar's own translucent tint is what colours it -- the `background-color` that used to be
-  declared here never applied, its scoped rule outranking a single class.
-*/
-.sidebar-footerbtns {
-  flex-shrink: 0;
 }
 
 body.body--dark {

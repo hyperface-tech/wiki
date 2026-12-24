@@ -434,6 +434,7 @@ import {
   writeBlockContent
 } from '@/helpers/markdownBlocks'
 import { findImages, imageValues, writeImage } from '@/helpers/markdownImages'
+import { markdownLink, pasteLinkInMonaco } from '@/helpers/pasteLink'
 import { findEditableTables, tableRowToAdd, tableWithColumnAdded } from '@/helpers/markdownTable'
 
 import EditorCodeBlockMenu from '@/components/EditorCodeBlockMenu.vue'
@@ -1866,6 +1867,9 @@ function hasFiles(transfer) {
   infuriating -- so the image is only taken when there is no text to prefer.
 */
 function onEditorPaste(event) {
+  if (pasteLinkInMonaco(editor, event, markdownLink)) {
+    return
+  }
   if (!hasFiles(event.clipboardData)) {
     return
   }
@@ -2091,10 +2095,10 @@ onMounted(async () => {
       { token: 'block.name', foreground: 'f5a9c8' }
     ],
     colors: {
-      'editor.background': '#070a0d',
-      'editor.lineHighlightBackground': '#0d1117',
+      'editor.background': '#262624',
+      'editor.lineHighlightBackground': '#2b2b29',
       'editorLineNumber.foreground': '#546e7a',
-      'editorGutter.background': '#0d1117'
+      'editorGutter.background': '#2b2b29'
     }
   })
 
@@ -2545,8 +2549,8 @@ function notImplemented() {
 @use 'sass:color';
 @use '@/css/_bricks.scss' as *;
 
-$editor-height: calc(100vh - 64px - 96px);
-$editor-preview-height: calc(100vh - 64px - 96px - 32px);
+$editor-height: calc(100vh - 44px - 96px);
+$editor-preview-height: calc(100vh - 44px - 96px - 32px);
 $editor-height-mobile: calc(100vh - 112px - 16px);
 
 .editor-markdown {

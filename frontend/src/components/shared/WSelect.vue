@@ -124,13 +124,14 @@
         global rule: a scoped one only reaches elements this component renders itself.
       -->
       <w-menu
+        ref="menu"
         v-model="isOpen"
         :dark="dark"
         fit
-        anchor="bottom left"
-        self="top left"
-        :offset="[0, 8]"
-        content-class="w-select-menu w-field w-select-theme">
+        :anchor="menuUp ? `top left` : `bottom left`"
+        :self="menuUp ? `bottom left` : `top left`"
+        :offset="menuUp ? [0, -8] : [0, 8]"
+        :content-class="`w-select-menu w-field w-select-theme ${menuClass}`">
         <div
           :id="`${selectId}-listbox`"
           role="listbox"
@@ -290,6 +291,16 @@ const props = defineProps({
     default: false
   },
   /** Tighter rows in the dropdown. */
+  /** Opens the list above the field, for one at the bottom of the screen. */
+  menuUp: {
+    type: Boolean,
+    default: false
+  },
+  /** An extra class for the popup panel, for a caller that styles its own list. */
+  menuClass: {
+    type: String,
+    default: ''
+  },
   optionsDense: {
     type: Boolean,
     default: false
@@ -421,6 +432,7 @@ const errorMessage = ref(null)
 /** What has been typed into the filter, when `useInput`. */
 const query = ref('')
 const input = ref(null)
+const menu = ref(null)
 
 // -> A stale filter would otherwise still be narrowing the list the next time the popup opens
 watch(isOpen, (open) => {
@@ -475,6 +487,8 @@ watch(filteredOptions, (options) => {
   if (activeIndex.value >= options.length) {
     activeIndex.value = options.length > 0 ? 0 : -1
   }
+  // -> The panel's height follows the list, and a panel placed for the longer one would float off
+  menu.value?.updatePosition()
 })
 
 const selectedValues = computed(() => {

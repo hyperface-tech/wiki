@@ -158,6 +158,27 @@ export async function registerSchemas(app: FastifyInstance): Promise<void> {
   })
 
   /**
+   * COMMENT REACTION - One emoji on one comment, and the accounts that chose it
+   */
+  app.addSchema({
+    $id: 'CommentReaction',
+    type: 'object',
+    properties: {
+      emoji: { type: 'string' },
+      users: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            name: { type: 'string' }
+          }
+        }
+      }
+    }
+  })
+
+  /**
    * COMMENT - One comment on one page, from the built-in provider
    *
    * Neither the email a guest typed nor the address it was posted from is here. Both are stored, for
@@ -220,6 +241,17 @@ export async function registerSchemas(app: FastifyInstance): Promise<void> {
           from: { $ref: 'FeedbackStatus#' },
           to: { $ref: 'FeedbackStatus#' }
         }
+      },
+      labels: {
+        type: 'array',
+        description:
+          'What the thread is labelled as being about: `question`, `bug`, `idea`, `decision` or `todo`. Always empty on a reply.',
+        items: { type: 'string' }
+      },
+      reactions: {
+        type: 'array',
+        description: 'Who reacted with what, one entry per emoji in use.',
+        items: { $ref: 'CommentReaction#' }
       }
     }
   })

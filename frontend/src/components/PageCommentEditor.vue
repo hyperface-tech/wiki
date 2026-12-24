@@ -1,28 +1,6 @@
 <template>
   <div class="page-comment-editor">
-    <!--
-      Write / Preview, as a pair of small toggles rather than a WTabs strip: the strip is a segmented
-      control sized for navigating a view, and this switches what one box shows.
-    -->
-    <div class="flex items-center gap-1 pb-2">
-      <w-btn
-        size="sm"
-        padding="none sm"
-        no-caps
-        :flat="state.tab !== `write`"
-        :outline="state.tab === `write`"
-        color="primary"
-        :label="t(`common.comments.write`)"
-        @click="showWrite" />
-      <w-btn
-        size="sm"
-        padding="none sm"
-        no-caps
-        :flat="state.tab !== `preview`"
-        :outline="state.tab === `preview`"
-        color="primary"
-        :label="t(`common.comments.preview`)"
-        @click="showPreview" />
+    <div class="flex items-center gap-1 pb-2" v-if="showCounter">
       <w-space />
       <!--
         Only once it matters. A counter that starts at "8000 left" is a warning about a limit nobody
@@ -41,34 +19,43 @@
       textarea needs a mirrored copy of it to measure against, which is a great deal of machinery for
       a list of eight names.
     -->
-    <div class="relative" v-show="state.tab === `write`">
-      <w-input
+    <div class="relative">
+      <comment-rich-input
         ref="inputEl"
-        type="textarea"
-        hide-bottom-space
         :rows="rows"
         :model-value="modelValue"
         :placeholder="placeholder"
-        :aria-label="placeholder"
         :disable="busy"
-        @update:model-value="onInput"
-        @keydown="onKeydown" />
-      <div class="page-comment-mentions" v-if="state.mentions.length > 0">
+        :on-key="onKeydown"
+        @update:model-value="onInput" />
+      <!--
+        The people the `@` being typed can name, as Confluence lists them: face, name, then the handle
+        that is what actually goes into the text. Nobody matching says why rather than staying shut --
+        only somebody who has picked a handle can be mentioned (see `.claude/rules/comments.md`).
+      -->
+      <div
+        class="page-comment-mentions"
+        v-if="state.mentions.length > 0 || state.mentionsEmpty"
+        role="listbox">
         <button
           v-for="(target, idx) of state.mentions"
           :key="target.id"
           type="button"
+          role="option"
           class="page-comment-mention"
           :class="{ 'is-active': idx === state.mentionIndex }"
+          :aria-selected="idx === state.mentionIndex"
           @mousedown.prevent="pickMention(target)">
-          <span class="font-medium">@{{ target.handle }}</span>
-          <span class="text-caption text-grey-6">{{ target.name }}</span>
+          <w-avatar size="24px" :color="avatarColorFor(target.id)" text-color="white">
+            <span class="text-xs">{{ (target.name || '?').charAt(0).toUpperCase() }}</span>
+          </w-avatar>
+          <span class="min-w-0 flex-1 truncate font-medium">{{ target.name }}</span>
+          <span class="shrink-0 text-caption text-grey-6">@{{ target.handle }}</span>
         </button>
+        <div v-if="state.mentions.length < 1" class="page-comment-mentions-empty">
+          {{ t('common.comments.mentionNone') }}
+        </div>
       </div>
-    </div>
-    <div class="page-comment-preview page-comment-body" v-show="state.tab === `preview`">
-      <div v-if="modelValue.trim().length > 0" v-html="preview" />
-      <div class="text-body2 text-grey-6" v-else>{{ t('common.comments.previewEmpty') }}</div>
     </div>
     <!--
       The two fields a guest has to fill in, under the box rather than over it: what somebody came
@@ -100,9 +87,6 @@
             annotations a comment is about to be posted with -->
     <slot />
     <div class="flex items-center gap-2 pt-2">
-      <div class="text-caption text-grey-6 hidden sm:block">
-        {{ t('common.comments.markdownHint') }}
-      </div>
       <w-space />
       <w-btn
         v-if="cancelable"
@@ -116,11 +100,12 @@
         unelevated
         no-caps
         color="primary"
-        icon="la:comment"
+        :size="compact ? `12px` : undefined"
+        :icon="compact ? undefined : `la:comment`"
         :label="submitLabel"
         :loading="busy"
         :disable="!canSubmit"
-        @click="$emit(`submit`)" />
+        @click="submit" />
     </div>
   </div>
 </template>
@@ -133,19 +118,16 @@ import { debounce } from 'es-toolkit/function'
 import { useSiteStore } from '@/stores/site'
 import { useUserStore } from '@/stores/user'
 
-import { renderComment } from '@/renderers/comment'
+import CommentRichInput from '@/components/CommentRichInput.vue'
+import { avatarColorFor } from '@/helpers/avatarColors'
+import { ownText } from '@/helpers/commentThreads'
 
 /**
- * The box a comment is written in: a markdown textarea, a preview of it, and the `@` completion.
+ * The box a comment is written in: a formatting editor that stores markdown, and the `@` completion.
  *
  * Used three times over on a talk page — the new comment at the bottom, a reply under a thread, and
  * a comment being edited in place — so everything about which of those it is comes in as a prop and
  * nothing about it is decided here.
- *
- * The preview renders through the same function the comments themselves do, with no mentions
- * resolved: the server is what knows which handles exist, and it has not been asked about this draft.
- * So a mention shows in the preview as the text that was typed and becomes a link once posted, which
- * is the honest answer rather than a guess.
  */
 const props = defineProps({
   modelValue: {
@@ -172,6 +154,11 @@ const props = defineProps({
   authorEmail: {
     type: String,
     default: ''
+  },
+  /** Only the box and its buttons, for a narrow card: no Write / Preview switch and no markdown hint. */
+  compact: {
+    type: Boolean,
+    default: false
   },
   /** A reply and an edit can be abandoned; the box at the bottom of the page cannot. */
   cancelable: {
@@ -223,17 +210,16 @@ const { t } = useI18n()
 const inputEl = ref(null)
 
 const state = reactive({
-  tab: 'write',
   /** The handles offered for the `@` being typed, empty whenever the menu is closed. */
   mentions: [],
   mentionIndex: 0,
+  /** Asked, and nobody matched: the menu stays open to say so. */
+  mentionsEmpty: false,
   /** Where in the text the `@` of the word being completed sits. */
   mentionStart: -1
 })
 
 // COMPUTED
-
-const preview = computed(() => renderComment(props.modelValue))
 
 const maxLength = computed(() => siteStore.comments.maxLength || 8000)
 const charsLeft = computed(() => maxLength.value - props.modelValue.length)
@@ -242,7 +228,8 @@ const charsLeft = computed(() => maxLength.value - props.modelValue.length)
 const showCounter = computed(() => charsLeft.value <= maxLength.value / 10)
 
 const canSubmit = computed(() => {
-  const tooShort = !props.allowEmpty && props.modelValue.trim().length < 2
+  // -> Something of one's own: a quote and a mention put in for a reply are not a reply yet
+  const tooShort = !props.allowEmpty && ownText(props.modelValue).length < 1
   if (props.busy || tooShort || charsLeft.value < 0) {
     return false
   }
@@ -252,40 +239,56 @@ const canSubmit = computed(() => {
 
 // METHODS
 
-function showWrite() {
-  state.tab = 'write'
+/**
+ * Each line's stray spaces off, and runs of blank lines down to one -- but not inside a code block, and
+ * not the indent of a list item, where the spaces are what nests it.
+ */
+function tidy(markdown) {
+  let inFence = false
+  const lines = markdown.split('\n').map((line) => {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence
+      return line.trim()
+    }
+    if (inFence) {
+      return line
+    }
+    // -> A line that is only a line break (`\`, Shift+Enter on an empty line) is a blank line
+    if (/^\s*\\\s*$/.test(line)) {
+      return ''
+    }
+    return /^\s+([-+*]|\d+\.)\s/.test(line) ? line.trimEnd() : line.trim()
+  })
+  return lines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .replace(/(\s*\\)+$/, '')
+    .trim()
 }
 
-function showPreview() {
-  closeMentions()
-  state.tab = 'preview'
+/** Posted trimmed: the model is set first, and the caller reads it in its submit handler. */
+function submit() {
+  if (!canSubmit.value) {
+    return
+  }
+  const trimmed = tidy(props.modelValue)
+  if (trimmed !== props.modelValue) {
+    emit('update:modelValue', trimmed)
+  }
+  emit('submit')
 }
 
 function closeMentions() {
+  state.mentionsEmpty = false
   state.mentions = []
   state.mentionIndex = 0
   state.mentionStart = -1
 }
 
-/**
- * The `@word` the caret is sitting in, if it is sitting in one.
- *
- * Read off the element rather than the model, because which word is being completed is a question
- * about the caret and the model does not carry one. The word has to start at the beginning of the
- * text or after a character that is not part of a word — the same rule the renderer matches by, so
- * that what completes here is what resolves there.
- */
+/** The `@word` the caret is sitting in, if it is sitting in one. */
 function mentionUnderCaret() {
-  const el = inputEl.value?.el
-  if (!el || el.selectionStart !== el.selectionEnd) {
-    return null
-  }
-  const upToCaret = props.modelValue.slice(0, el.selectionStart)
-  const match = /(?:^|[^\w@/])@([A-Za-z0-9_-]{0,32})$/.exec(upToCaret)
-  if (!match) {
-    return null
-  }
-  return { query: match[1], start: el.selectionStart - match[1].length - 1 }
+  return inputEl.value?.mentionUnderCaret() ?? null
 }
 
 /**
@@ -305,6 +308,7 @@ const fetchMentions = debounce(async (query, start) => {
       return
     }
     state.mentions = results ?? []
+    state.mentionsEmpty = state.mentions.length < 1
     state.mentionIndex = 0
   } catch {
     closeMentions()
@@ -330,20 +334,11 @@ function onInput(value) {
 
 /** Put a handle into the text in place of the `@word` that was being typed. */
 function pickMention(target) {
-  const el = inputEl.value?.el
-  if (!el || state.mentionStart < 0) {
+  if (state.mentionStart < 0) {
     return
   }
-  const before = props.modelValue.slice(0, state.mentionStart)
-  const after = props.modelValue.slice(el.selectionStart)
-  const inserted = `@${target.handle} `
-  emit('update:modelValue', `${before}${inserted}${after}`)
-  const caret = before.length + inserted.length
+  inputEl.value?.replaceToCaret(state.mentionStart, `@${target.handle} `)
   closeMentions()
-  nextTick(() => {
-    el.focus()
-    el.setSelectionRange(caret, caret)
-  })
 }
 
 /**
@@ -354,47 +349,37 @@ function pickMention(target) {
  * new line and not a submit.
  */
 function onKeydown(ev) {
+  // -> The "nobody by that name" note goes on Escape, as the list would
+  if (state.mentionsEmpty && ev.key === 'Escape') {
+    closeMentions()
+    return true
+  }
   if (state.mentions.length < 1) {
-    return
+    return false
   }
   switch (ev.key) {
     case 'ArrowDown':
-      ev.preventDefault()
       state.mentionIndex = (state.mentionIndex + 1) % state.mentions.length
-      break
+      return true
     case 'ArrowUp':
-      ev.preventDefault()
       state.mentionIndex = (state.mentionIndex - 1 + state.mentions.length) % state.mentions.length
-      break
+      return true
     case 'Enter':
     case 'Tab':
-      ev.preventDefault()
       pickMention(state.mentions[state.mentionIndex])
-      break
+      return true
     case 'Escape':
-      ev.preventDefault()
       closeMentions()
-      break
+      return true
   }
+  return false
 }
 
 // EXPOSED
 
 defineExpose({
-  /**
-   * Into the textarea, from whichever tab the box was left on: the textarea is only hidden while the
-   * preview is up, and focusing a hidden one does nothing at all.
-   *
-   * @param {FocusOptions} [options] Passed on -- `preventScroll` for a caller doing its own scrolling.
-   */
-  focus: async (options) => {
-    state.tab = 'write'
-    await nextTick()
-    inputEl.value?.focus(options)
-    // -> At the end of whatever is already there, such as the mention a reply starts with
-    const el = inputEl.value?.el
-    el?.setSelectionRange(el.value.length, el.value.length)
-  }
+  /** @param {FocusOptions} [options] Passed on -- `preventScroll` for a caller doing its own scrolling. */
+  focus: (options) => inputEl.value?.focus(options)
 })
 </script>
 
@@ -417,12 +402,19 @@ defineExpose({
   }
 }
 
+.page-comment-mentions-empty {
+  padding: 8px 12px;
+  color: #868e96;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
 .page-comment-mention {
   display: flex;
   width: 100%;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 6px 10px;
   border: none;
   background: transparent;
   text-align: left;
@@ -432,17 +424,6 @@ defineExpose({
   &:hover,
   &.is-active {
     background-color: rgba($primary, 0.1);
-  }
-}
-
-.page-comment-preview {
-  min-height: 96px;
-  padding: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.24);
-  border-radius: 4px;
-
-  .body--dark & {
-    border-color: rgba(255, 255, 255, 0.28);
   }
 }
 </style>

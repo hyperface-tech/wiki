@@ -345,6 +345,8 @@
         <!-- ------------------------------------------------------- -->
         <div
           class="editor-visual-editor"
+          @keydown.capture="trackEnter"
+          @keyup.capture="trackEnter"
           @paste="onEditorPaste"
           @dragover="onEditorDragOver"
           @drop="onEditorDrop">
@@ -352,9 +354,133 @@
           <div
             ref="mountRef"
             class="editor-visual-surface"
-            :class="{ 'is-centered': siteStore.theme.contentWidth === `centered` }"
+            :class="{
+              'is-centered': siteStore.theme.contentWidth === `centered`,
+              'has-annotation-rail': annotationsLayer?.marginMode,
+              'is-full-width': fullWidth
+            }"
             :lang="pageStore.locale"
             :dir="siteStore.localeDir(pageStore.locale)">
+            <!--
+              The page's title and description, as the start of the document rather than a band over
+              it (the page passes a `PageHeader` with `fields`). First, so ProseMirror's DOM, which it
+              appends to this element, comes after it; on the same measure as the text, below.
+            -->
+            <div v-if="$slots.head" class="visual-editor-head" contenteditable="false">
+              <slot name="head" />
+            </div>
+            <!--
+              The page's inline comments, over the document being edited as they are over the article:
+              highlights on their passages and the cards in a margin beside them. Pointed at the
+              editable itself, and found again whenever ProseMirror redraws it (`docRevision`) -- a
+              passage whose words are edited away loses its card until it is put back, exactly as an
+              edit saved under it would.
+            -->
+            <page-selection-comment
+              v-if="canComment && editableEl"
+              ref="selectionComment"
+              offerless
+              :root="editableEl"
+              :content-revision="docRevision"
+              :saved-root="savedRoot"
+              @posted="onCommentPosted"
+              @unsaved="onCommentUnsaved" />
+            <page-annotations-layer
+              v-if="showComments && editableEl"
+              ref="annotationsLayer"
+              :root="editableEl"
+              active
+              :content-revision="docRevision" />
+            <!--
+              Where the slash menu's Emoji opens the picker: an empty box at the caret, since the
+              picker is a menu and places itself against its parent.
+            -->
+            <div
+              class="visual-emoji-anchor"
+              :style="{ top: `${emojiAnchor.top}px`, left: `${emojiAnchor.left}px` }">
+              <editor-emoji-menu
+                ref="emojiMenuRef"
+                anchor="bottom left"
+                self="top left"
+                @select="insertEmoji" />
+            </div>
+            <!--
+              The format bubble: what can be done to the selected text, over the selection, the way
+              Docmost offers it -- there is no standing toolbar. `v-show` and the stopped mousedown for
+              the table bar's reasons below. Its "turn into" list is drawn inline rather than as a menu,
+              since a menu would take the focus and the selection with it.
+            -->
+            <div
+              v-show="bubble.shown"
+              ref="bubbleRef"
+              class="visual-bubble"
+              :style="{ top: `${bubble.top}px`, left: `${bubble.left}px` }"
+              @mousedown.prevent>
+              <div class="visual-bubble-bar">
+                <button
+                  type="button"
+                  class="visual-bubble-turn"
+                  :aria-expanded="bubble.turnOpen"
+                  @click="bubble.turnOpen = !bubble.turnOpen">
+                  {{ turnIntoLabel }}
+                  <w-icon name="mdi:chevron-down" size="16px" />
+                </button>
+                <span class="visual-bubble-sep" />
+                <button
+                  v-for="mark of bubbleMarks"
+                  :key="mark.key"
+                  type="button"
+                  class="visual-bubble-btn"
+                  :class="{ 'is-active': active[mark.key] }"
+                  :aria-label="t(mark.label)"
+                  :title="t(mark.label)"
+                  @click="mark.run">
+                  <w-icon :name="mark.icon" size="18px" />
+                </button>
+                <span class="visual-bubble-sep" />
+                <button
+                  type="button"
+                  class="visual-bubble-btn"
+                  :aria-label="t('editor.visual.slash.link')"
+                  :title="t('editor.visual.slash.link')"
+                  @click="insertLink">
+                  <w-icon name="mdi:link-variant" size="18px" />
+                </button>
+                <template v-if="canComment">
+                  <span class="visual-bubble-sep" />
+                  <button
+                    type="button"
+                    class="visual-bubble-btn visual-bubble-comment"
+                    :aria-label="t('common.comments.commentOnSelection')"
+                    :title="t('common.comments.commentOnSelection')"
+                    @click="commentOnSelection">
+                    <w-icon name="la:comment-medical" size="18px" />
+                  </button>
+                </template>
+                <button
+                  type="button"
+                  class="visual-bubble-btn"
+                  :aria-label="t('editor.visual.bubble.clearFormatting')"
+                  :title="t('editor.visual.bubble.clearFormatting')"
+                  @click="clearFormatting">
+                  <w-icon name="mdi:format-clear" size="18px" />
+                </button>
+              </div>
+              <div v-if="bubble.turnOpen" class="visual-bubble-turn-list" role="menu">
+                <button
+                  v-for="choice of turnIntoChoices"
+                  :key="choice.key"
+                  type="button"
+                  class="visual-bubble-turn-item"
+                  :class="{ 'is-active': choice.isActive() }"
+                  role="menuitem"
+                  @click="turnInto(choice)">
+                  <w-icon :name="choice.icon" :class="choice.iconClass" size="18px" />
+                  <span>{{ t(choice.label, choice.params ?? {}) }}</span>
+                  <w-icon v-if="choice.isActive()" class="ms-auto" name="mdi:check" size="16px" />
+                </button>
+              </div>
+            </div>
             <!--
               The table bar: the common table actions against the table the caret is in, so deleting
               one is not a trip to the toolbar's Table menu. Drawn here rather than as a plugin like the
@@ -454,6 +580,7 @@ import {
   onMounted,
   reactive,
   ref,
+  shallowRef,
   watch
 } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -480,6 +607,9 @@ import EditorCodeBlockMenu from '@/components/EditorCodeBlockMenu.vue'
 import EditorEmojiMenu from '@/components/EditorEmojiMenu.vue'
 import IconPickerDialog from '@/components/IconPickerDialog.vue'
 import LinkPickerDialog from '@/components/LinkPickerDialog.vue'
+import PageAnnotationsLayer from '@/components/PageAnnotationsLayer.vue'
+import PageSelectionComment from '@/components/PageSelectionComment.vue'
+import { usePageFullWidth } from '@/composables/pageFullWidth'
 
 import { useCollabStore } from '@/stores/collab'
 import { useCommonStore } from '@/stores/common'
@@ -519,6 +649,7 @@ import { ALERT_KINDS, schema } from '@/editor/visual/schema'
 
 import { lift, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands'
 import { liftListItem, sinkListItem } from 'prosemirror-schema-list'
+import { TextSelection } from 'prosemirror-state'
 import {
   addColumnAfter,
   addColumnBefore,
@@ -541,6 +672,9 @@ const pageStore = usePageStore()
 const siteStore = useSiteStore()
 const userStore = useUserStore()
 
+/** The page bar menu's Full width switch, which the editor follows as the page does. */
+const fullWidth = usePageFullWidth()
+
 // I18N
 
 const { t } = useI18n()
@@ -549,6 +683,72 @@ const { t } = useI18n()
 
 const mountRef = ref(null)
 const tableBarRef = ref(null)
+const bubbleRef = ref(null)
+const annotationsLayer = ref(null)
+/** The editable ProseMirror draws, once it exists: what the comment layer finds passages in. */
+const editableEl = shallowRef(null)
+/**
+ * Bumped shortly after ProseMirror redraws any of the document, so the comment layer finds its
+ * passages again: a range into a text node ProseMirror has replaced collapses to nothing, and
+ * ProseMirror replaces them freely -- on focus, on a decoration, on an edit nearby.
+ */
+const docRevision = ref(0)
+const bumpDocRevision = debounce(() => docRevision.value++, 150)
+let docObserver = null
+
+/** Comments are shown over an existing page on a site using the built-in ones, as on the article. */
+const showComments = computed(
+  () =>
+    siteStore.comments.isBuiltIn &&
+    pageStore.allowComments &&
+    Boolean(pageStore.id) &&
+    editorStore.mode !== 'create'
+)
+
+/** And starting one from a selection, as on the article: a signed-in author who may comment here. */
+const canComment = computed(
+  () =>
+    showComments.value &&
+    userStore.authenticated &&
+    userStore.pagePermissions.includes('write:comments')
+)
+
+const selectionComment = ref(null)
+
+function commentOnSelection() {
+  bubble.shown = false
+  selectionComment.value?.commentOnSelection()
+}
+
+async function onCommentPosted() {
+  await annotationsLayer.value?.reload()
+}
+
+/**
+ * The page as last saved, parsed inert -- `DOMParser` runs no script and fetches no image -- for
+ * the comment box to check a selection against: see `savedRoot` on `PageSelectionComment`. Taken
+ * before the editor first replaces the store's render with its own, and again after every save.
+ */
+const savedRender = ref(pageStore.render)
+const savedRoot = computed(
+  () => new DOMParser().parseFromString(savedRender.value ?? '', 'text/html').body
+)
+watch(
+  () => editorStore.lastSaveTimestamp,
+  () => {
+    savedRender.value = pageStore.render
+  }
+)
+
+function onCommentUnsaved() {
+  notify({
+    type: 'warning',
+    message: t('common.comments.saveBeforeComment'),
+    caption: t('common.comments.saveBeforeCommentHint')
+  })
+}
+const emojiMenuRef = ref(null)
+const emojiAnchor = reactive({ top: 0, left: 0 })
 const slashMenuRef = ref(null)
 
 /**
@@ -773,6 +973,144 @@ async function placeTableBar() {
   tableBar.left = Math.max(0, rect.left - box.left)
 }
 
+const bubble = reactive({ shown: false, turnOpen: false, top: 0, left: 0 })
+
+const bubbleMarks = [
+  { key: 'strong', icon: 'mdi:format-bold', label: 'editor.markup.bold', run: runToggleStrong },
+  { key: 'em', icon: 'mdi:format-italic', label: 'editor.markup.italic', run: runToggleEm },
+  {
+    key: 'underline',
+    icon: 'mdi:format-underline',
+    label: 'editor.markup.underline',
+    run: runToggleUnderline
+  },
+  {
+    key: 'strike',
+    icon: 'mdi:format-strikethrough-variant',
+    label: 'editor.markup.strikethrough',
+    run: runToggleStrike
+  },
+  { key: 'code', icon: 'mdi:code-tags', label: 'editor.markup.inlineCode', run: runToggleCode },
+  { key: 'mark', icon: 'mdi:marker', label: 'editor.markup.highlight', run: runToggleMark },
+  { key: 'sub', icon: 'mdi:format-subscript', label: 'editor.markup.subscript', run: runToggleSub },
+  {
+    key: 'sup',
+    icon: 'mdi:format-superscript',
+    label: 'editor.markup.superscript',
+    run: runToggleSup
+  }
+]
+
+/** Every mark off the selected text, links included -- the bubble's Clear formatting. */
+function clearFormatting() {
+  run((state, dispatch) => {
+    const { from, to, empty } = state.selection
+    if (empty) {
+      return false
+    }
+    dispatch?.(state.tr.removeMark(from, to))
+    return true
+  })
+}
+
+const isPlainBlock = () => !active.heading && !active.list && !active.blockquote && !active.alert
+
+const turnIntoChoices = [
+  {
+    key: 'text',
+    icon: 'mdi:format-text',
+    label: 'editor.visual.bubble.text',
+    isActive: isPlainBlock,
+    run: setParagraph
+  },
+  ...[1, 2, 3].map((level) => ({
+    key: `h${level}`,
+    icon: ['mdi:format-header-1', 'mdi:format-header-2', 'mdi:format-header-3'][level - 1],
+    label: 'editor.markup.headerLevel',
+    params: { level },
+    isActive: () => active.heading === level,
+    run: () => setHeading(level)
+  })),
+  ...['bullet', 'ordered', 'task'].map((kind) => ({
+    key: kind,
+    icon: {
+      bullet: 'mdi:format-list-bulleted',
+      ordered: 'mdi:format-list-numbered',
+      task: 'mdi:format-list-checks'
+    }[kind],
+    label: {
+      bullet: 'editor.markup.unorderedList',
+      ordered: 'editor.markup.orderedList',
+      task: 'editor.markup.taskList'
+    }[kind],
+    isActive: () => active.list === kind,
+    run: () => runToggleList(kind)
+  })),
+  {
+    key: 'quote',
+    icon: 'mdi:format-quote-close',
+    label: 'editor.markup.blockquote',
+    isActive: () => active.blockquote,
+    run: runWrapBlockquote
+  },
+  ...alertKinds.map((kind) => ({
+    key: `alert-${kind}`,
+    icon: ALERT_ICONS[kind],
+    iconClass: `visual-alert-choice--${kind}`,
+    label: `editor.visual.alert.${kind}`,
+    isActive: () => active.alert === kind,
+    run: () => setAlert(kind)
+  }))
+]
+
+const turnIntoLabel = computed(() => {
+  const current = turnIntoChoices.find((choice) => choice.key !== 'text' && choice.isActive())
+  return current ? t(current.label, current.params ?? {}) : t('editor.visual.bubble.text')
+})
+
+function turnInto(choice) {
+  bubble.turnOpen = false
+  choice.run()
+}
+
+/**
+ * Put the format bubble over the selected text, or take it away: shown only for a range of text
+ * the author can format -- not an empty caret, not a picked node, not inside a code block.
+ *
+ * Centred over where the selection starts and ends on screen, and under the selection when there is
+ * no room above it; kept inside the surface either side. Measured after it is shown, since a hidden
+ * element has no size.
+ */
+async function placeBubble() {
+  const view = editor?.view
+  const selection = view?.state.selection
+  const show =
+    view?.editable &&
+    view.hasFocus() &&
+    selection instanceof TextSelection &&
+    !selection.empty &&
+    !selection.$from.parent.type.spec.code
+  if (!show) {
+    bubble.shown = false
+    bubble.turnOpen = false
+    return
+  }
+  bubble.shown = true
+  await nextTick()
+  if (!bubbleRef.value || !mountRef.value) {
+    return
+  }
+  const start = view.coordsAtPos(selection.from)
+  const end = view.coordsAtPos(selection.to)
+  const box = mountRef.value.getBoundingClientRect()
+  const width = bubbleRef.value.offsetWidth
+  const height = bubbleRef.value.querySelector('.visual-bubble-bar').offsetHeight
+  const centre = (Math.min(start.left, end.left) + Math.max(start.right, end.right)) / 2
+  const above = start.top - box.top - height - 8
+  bubble.top = above >= 0 ? above : end.bottom - box.top + 8
+  bubble.left = Math.min(Math.max(0, centre - box.left - width / 2), box.width - width)
+}
+
 const slash = reactive({ shown: false, items: [], index: 0, top: 0, left: 0, maxHeight: 0 })
 
 /**
@@ -891,6 +1229,59 @@ function slashItems() {
       description: t('editor.visual.slash.tableHint'),
       keywords: ['table', 'grid', 'rows', 'columns'],
       run: insertTable
+    },
+    {
+      key: 'emoji',
+      icon: 'mdi:emoticon-outline',
+      title: t('editor.visual.slash.emoji'),
+      description: t('editor.visual.slash.emojiHint'),
+      keywords: ['emoji', 'emoticon', 'smiley', 'face'],
+      inline: true,
+      run: openEmojiMenu
+    },
+    {
+      key: 'subscript',
+      icon: 'mdi:format-subscript',
+      title: t('editor.visual.slash.subscript'),
+      description: t('editor.visual.slash.subscriptHint'),
+      keywords: ['subscript', 'sub', 'chemical', 'formula', 'index'],
+      inline: true,
+      run: runToggleSub
+    },
+    {
+      key: 'superscript',
+      icon: 'mdi:format-superscript',
+      title: t('editor.visual.slash.superscript'),
+      description: t('editor.visual.slash.superscriptHint'),
+      keywords: ['superscript', 'sup', 'exponent', 'power', 'ordinal'],
+      inline: true,
+      run: runToggleSup
+    },
+    {
+      key: 'footnote',
+      icon: 'mdi:book-plus',
+      title: t('editor.visual.slash.footnote'),
+      description: t('editor.visual.slash.footnoteHint'),
+      keywords: ['footnote', 'note', 'reference', 'cite', 'source'],
+      inline: true,
+      run: insertFootnote
+    },
+    {
+      key: 'definitionList',
+      icon: 'mdi:format-list-group-plus',
+      title: t('editor.visual.slash.definitionList'),
+      description: t('editor.visual.slash.definitionListHint'),
+      keywords: ['definition', 'term', 'glossary', 'dl'],
+      run: insertDefinitionList
+    },
+    {
+      key: 'abbreviation',
+      icon: 'mdi:tooltip-plus-outline',
+      title: t('editor.visual.slash.abbreviation'),
+      description: t('editor.visual.slash.abbreviationHint'),
+      keywords: ['abbreviation', 'acronym', 'abbr'],
+      inline: true,
+      run: insertAbbreviation
     }
   ].map((item) => ({ ...item, group: 'elements' }))
 
@@ -962,6 +1353,7 @@ function refreshActive() {
   active.list = listKind(state)
   active.table = nodeActive(state, schema.nodes.table)
   placeTableBar()
+  placeBubble()
 
   const { $from } = state.selection
   active.heading = $from.parent.type === schema.nodes.heading ? $from.parent.attrs.level : 0
@@ -1258,6 +1650,33 @@ function insertHorizontalBar() {
 */
 function insertEmoji(shortcode) {
   insertMarkdown(`:${shortcode}:`)
+  editor?.view.focus()
+}
+
+/** The emoji picker, opened at the caret -- the slash menu's Emoji entry. */
+async function openEmojiMenu() {
+  const view = editor?.view
+  if (!view || !mountRef.value) {
+    return
+  }
+  const caret = view.coordsAtPos(view.state.selection.from)
+  const box = mountRef.value.getBoundingClientRect()
+  emojiAnchor.top = caret.bottom - box.top
+  emojiAnchor.left = caret.left - box.left
+  await nextTick()
+  const show = () => emojiMenuRef.value?.show()
+  // -> Picked with Enter, the picker would open under that key, and its search picks on Enter's release
+  if (enterHeld) {
+    window.addEventListener('keyup', show, { once: true })
+  } else {
+    show()
+  }
+}
+
+let enterHeld = false
+
+function trackEnter(event) {
+  enterHeld = event.type === 'keydown' && event.key === 'Enter'
 }
 
 function insertIcon(reference) {
@@ -1905,6 +2324,10 @@ onMounted(async () => {
     created has no render at all until this runs.
   */
   nextTick(() => {
+    editableEl.value = editor.view.dom
+    // -> Text only: the comment layer marks the editable's attributes itself, on hover
+    docObserver = new MutationObserver(bumpDocRevision)
+    docObserver.observe(editor.view.dom, { childList: true, characterData: true, subtree: true })
     pageStore.setRender(editor.getRender())
     refreshActive()
     editor.view.focus()
@@ -1923,6 +2346,8 @@ onBeforeUnmount(() => {
   // -> Anything the debounce was still holding is dropped: the editor is going, and the store must
   //    not be written to after the page has moved on
   syncContentToStore.cancel()
+  bumpDocRevision.cancel()
+  docObserver?.disconnect()
   // -> First, because everything below is what they reach for: these are not stopped by the component
   //    going away, and one that fires afterwards finds a destroyed editor
   for (const stop of collabWatchers.splice(0)) {

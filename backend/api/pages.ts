@@ -1,7 +1,8 @@
 import { buffer } from 'node:stream/consumers'
 import { validate as uuidValidate } from 'uuid'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import type { Page, PageActor, PageInput, PageLocaleRelation } from '../models/pages.ts'
+import { PAGE_STATUSES } from '../models/pages.ts'
+import type { Page, PageActor, PageInput, PageLocaleRelation, PageStatus } from '../models/pages.ts'
 import type { RulePageRef } from '../helpers/pageRules.ts'
 import { PAGE_PERMISSIONS } from '../models/groups.ts'
 import {
@@ -2274,6 +2275,84 @@ async function routes(app: FastifyInstance) {
         })
       }
       return { ok: true, isEditLocked }
+    }
+  )
+
+  /**
+   * SET A PAGE'S STATUS
+   */
+  app.put<{
+    Params: { siteId: string; pageId: string }
+    Body: { status: PageStatus }
+  }>(
+    '/sites/:siteId/pages/:pageId/status',
+    {
+      config: {
+        scope: 'pages'
+      },
+      /*
+        No route-level `permissions`: `write:pages` and `review:pages` are page rule permissions,
+        granted per path by a group's RULES, which the group-wide list that hook reads cannot answer.
+        Checked against the page in question below instead.
+      */
+      schema: {
+        summary: "Set a page's status",
+        description:
+          "Marks how far the page's content has got: `draft`, `readyForReview` or `verified`, shown beside the page's title.\n\nNeeds `write:pages` on the page, and `review:pages` to mark it `verified` -- checking somebody's work is the reviewer's say. Taking a page back out of `verified` needs only `write:pages`. Not a page edit: records no version, works on a page locked against edits, and is not undone by restoring a version.",
+        tags: ['Pages'],
+        params: pageIdParam,
+        body: {
+          type: 'object',
+          required: ['status'],
+          properties: {
+            status: { type: 'string', enum: [...PAGE_STATUSES] }
+          }
+        },
+        response: {
+          200: {
+            description: 'The status as it now stands',
+            type: 'object',
+            properties: {
+              ok: { type: 'boolean' },
+              status: { type: 'string', enum: [...PAGE_STATUSES] },
+              statusUpdatedAt: { type: 'string', format: 'date-time' }
+            }
+          }
+        }
+      }
+    },
+    async (req, reply) => {
+      const actor = actorFrom(req)
+      if (!actor) {
+        return reply.unauthorized(userRequired(req, "Changing a page's status"))
+      }
+      const target = await WIKI.models.pages.getPage({
+        siteId: req.params.siteId,
+        id: req.params.pageId
+      })
+      if (!target) {
+        return reply.notFound('This page does not exist.')
+      }
+      const { status } = req.body
+      if (!mayOnPage(req, 'write:pages', target)) {
+        return reply.forbidden("Changing a page's status needs write:pages on it.")
+      }
+      if (status === 'verified' && !mayOnPage(req, 'review:pages', target)) {
+        return reply.forbidden('Marking a page verified needs review:pages on it.')
+      }
+      if (!(await WIKI.models.pages.setStatus(req.params.siteId, target.id, status, actor.id))) {
+        return reply.notFound('This page does not exist.')
+      }
+      await audit(req, 'page', 'setPageStatus', {
+        pageId: target.id,
+        siteId: req.params.siteId,
+        locale: target.locale,
+        path: target.path,
+        title: target.title,
+        from: target.status,
+        to: status
+      })
+      return { ok: true, status, statusUpdatedAt: new Date().toISOString() }
     }
   )
 

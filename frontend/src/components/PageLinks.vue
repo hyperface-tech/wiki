@@ -272,17 +272,17 @@ watch(
   }
   @at-root .body--dark & {
     background-color: #222;
-    background-image: linear-gradient(to bottom, #161b22, #0d1117);
+    background-image: linear-gradient(to bottom, #323230, #2b2b29);
     border-right: 1px solid rgba(0, 0, 0, 0.5);
     border-bottom: 1px solid rgba(0, 0, 0, 0.5);
     border-left: 5px solid rgba(255, 255, 255, 0.2);
     box-shadow: 0 3px 8px 0 rgba(0, 0, 0, 0.25);
     /* -> The app's lightened brand shade, as the block uses on a dark row: primary is picked to read
-          on white and is too dim against #161b22 */
+          on white and is too dim against #323230 */
     --page-links-ink: var(--color-primary-light);
 
     &:hover {
-      background-image: linear-gradient(to bottom, #1e232a, #161b22);
+      background-image: linear-gradient(to bottom, #3a3a37, #323230);
       border-left-color: var(--color-primary);
     }
   }

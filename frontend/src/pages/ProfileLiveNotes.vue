@@ -19,6 +19,14 @@
         :aria-label="t(`profile.liveNotesSearch`)">
         <template #prepend><w-icon class="opacity-50" name="la:search" size="20px" /></template>
       </w-input>
+      <w-btn
+        v-if="notesEnabled && liveNoteStore.canCreate"
+        class="profile-notes-new"
+        flat
+        no-caps
+        icon="la:plus"
+        :label="t(`common.createPage.liveNote`)"
+        to="/n" />
     </div>
     <div class="p-4">
       <div class="text-body2">{{ t('profile.liveNotesInfo') }}</div>
@@ -58,14 +66,14 @@
               to="/n" />
           </template>
         </div>
-        <w-list v-else class="mt-4" bordered separator>
+        <w-list v-else class="profile-notes-list mt-4">
           <w-item v-for="note of state.notes" :key="note.id" clickable :to="`/n/${note.key}`">
             <w-item-section avatar>
-              <w-avatar color="secondary" text-color="white" icon="la:sticky-note" rounded />
+              <w-avatar class="profile-notes-tile" icon="la:sticky-note" rounded />
             </w-item-section>
             <w-item-section>
               <w-item-label>
-                <strong v-if="note.title">{{ note.title }}</strong>
+                <span v-if="note.title" class="profile-notes-title">{{ note.title }}</span>
                 <em v-else class="opacity-60">{{ t('liveNote.untitled') }}</em>
               </w-item-label>
               <w-item-label caption>
@@ -79,7 +87,7 @@
               </w-item-label>
             </w-item-section>
             <w-item-section side>
-              <w-chip square dense size="sm" class="text-black/70 dark:text-white/70">
+              <w-chip square dense size="sm" class="profile-notes-chip">
                 <w-icon class="me-1" :name="ACCESS_ICONS[note.access]" size="14px" />
                 {{ t(`liveNote.access.${note.access}`) }}
               </w-chip>
@@ -218,3 +226,81 @@ function isEdited(note) {
 
 onMounted(load)
 </script>
+
+<style lang="scss">
+.profile-notes {
+  &-new {
+    margin-inline-start: 8px;
+    min-height: 32px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    background: none !important;
+    box-shadow: none !important;
+    font-size: 13px;
+    font-weight: 500;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+  }
+
+  // -> Plain rows like the search results: no outer box, a hairline between, a tint under the pointer
+  &-list {
+    border: 0 !important;
+
+    .w-item {
+      min-height: 60px;
+      border-radius: 8px;
+      border: 0 !important;
+      transition: background-color 0.15s var(--ease-standard);
+
+      &:hover {
+        background-color: #f8f9fa;
+
+        @at-root .body--dark & {
+          background-color: rgb(255 255 255 / 0.05);
+        }
+      }
+
+      & + .w-item {
+        border-top: 1px solid #f1f3f5 !important;
+
+        @at-root .body--dark & {
+          border-top-color: #323230 !important;
+        }
+      }
+    }
+  }
+
+  &-list .w-item &-tile {
+    border-radius: 8px;
+    background-color: #e7f5ff !important;
+    color: #1971c2 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(77 171 247 / 0.18) !important;
+      color: #74c0fc !important;
+    }
+  }
+
+  &-title {
+    font-weight: 500;
+    color: #1971c2;
+
+    @at-root .body--dark & {
+      color: #74c0fc;
+    }
+  }
+
+  &-chip {
+    border-radius: 6px;
+    background-color: #f1f3f5 !important;
+    color: #495057 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1) !important;
+      color: rgb(255 255 255 / 0.8) !important;
+    }
+  }
+}
+</style>

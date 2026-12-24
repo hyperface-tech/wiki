@@ -107,14 +107,16 @@ async function reopenConsentPrompt() {
 
 <style scoped>
 .site-footer {
-  background-color: var(--color-grey-3);
+  background-color: #fff;
+  border-top: 1px solid #e9ecef;
   color: var(--color-grey-8);
   padding: 4px 12px;
   font-size: 11px;
 }
 
 :global(body.body--dark .site-footer) {
-  background-color: var(--color-dark-4);
+  background-color: #262624;
+  border-top-color: #3a3a37;
   color: rgb(255 255 255 / 0.4);
 }
 

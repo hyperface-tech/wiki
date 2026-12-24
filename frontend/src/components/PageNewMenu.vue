@@ -1,5 +1,9 @@
 <template>
-  <w-menu class="translucent-menu" auto-close anchor="bottom right" self="top right">
+  <w-menu
+    :class="plain ? `sidebar-menu` : `translucent-menu`"
+    auto-close
+    anchor="bottom right"
+    self="top right">
     <w-list padding>
       <!--
         The editors this site writes pages with, in the order the store lists them -- which is where
@@ -14,11 +18,17 @@
         <w-separator v-if="editor === dividedAt" class="my-2" inset />
         <!-- -> Not an editor: a note is not a page, and opens at a URL of its own -- see `createLiveNote` -->
         <w-item v-if="editor === LIVE_NOTE" clickable @click="createLiveNote">
-          <blueprint-icon icon="note" />
+          <w-item-section v-if="plain" avatar
+            ><w-icon name="tabler:notes" size="16px"
+          /></w-item-section>
+          <blueprint-icon v-else icon="note" />
           <w-item-section class="pr-2">{{ t('common.createPage.liveNote') }}</w-item-section>
         </w-item>
         <w-item v-else clickable @click="create(editor)">
-          <blueprint-icon :icon="EDITOR_ICONS[editor]" />
+          <w-item-section v-if="plain" avatar>
+            <w-icon :name="PLAIN_ICONS[editor] ?? `tabler:file`" size="16px" />
+          </w-item-section>
+          <blueprint-icon v-else :icon="EDITOR_ICONS[editor]" />
           <w-item-section class="pr-2">{{ t(`common.createPage.${editor}`) }}</w-item-section>
         </w-item>
       </template>
@@ -30,21 +40,30 @@
       <template v-if="offeredEditors.length > 0">
         <w-separator class="my-2" inset />
         <w-item clickable @click="createFromTemplate">
-          <blueprint-icon icon="template" />
+          <w-item-section v-if="plain" avatar
+            ><w-icon name="tabler:template" size="16px"
+          /></w-item-section>
+          <blueprint-icon v-else icon="template" />
           <w-item-section class="pr-2">{{ t('common.createPage.fromTemplate') }}</w-item-section>
         </w-item>
       </template>
       <template v-if="props.hideAssetBtn === false && !notesOnly">
         <w-separator class="my-2" inset />
         <w-item clickable @click="openFileManager">
-          <blueprint-icon icon="add-image" />
+          <w-item-section v-if="plain" avatar
+            ><w-icon name="tabler:photo-up" size="16px"
+          /></w-item-section>
+          <blueprint-icon v-else icon="add-image" />
           <w-item-section class="pr-2">{{ t('common.createPage.uploadAsset') }}</w-item-section>
         </w-item>
       </template>
       <template v-if="props.showNewFolder">
         <w-separator class="my-2" inset />
         <w-item clickable @click="newFolder">
-          <blueprint-icon icon="add-folder" />
+          <w-item-section v-if="plain" avatar
+            ><w-icon name="tabler:folder-plus" size="16px"
+          /></w-item-section>
+          <blueprint-icon v-else icon="add-folder" />
           <w-item-section class="pr-2">{{ t('common.actions.newFolder') }}</w-item-section>
         </w-item>
       </template>
@@ -79,6 +98,19 @@ import { useUserStore } from '@/stores/user'
 /** The menu's one entry that is not an editor, listed among them by this name. */
 const LIVE_NOTE = 'liveNote'
 
+/** The editors' icons in a `plain` menu: line icons, as the rest of the sidebar draws. */
+const PLAIN_ICONS = {
+  markdown: 'tabler:markdown',
+  visual: 'tabler:file-text',
+  asciidoc: 'tabler:file-code',
+  excalidraw: 'tabler:scribble',
+  channel: 'tabler:messages',
+  blog: 'tabler:news',
+  feedback: 'tabler:bulb',
+  api: 'tabler:api',
+  redirect: 'tabler:arrow-forward-up'
+}
+
 /** The editors whose pages list the pages under them, which New Live Note is placed after. */
 const LISTING_EDITORS = ['blog', 'feedback']
 
@@ -86,6 +118,11 @@ const LISTING_EDITORS = ['blog', 'feedback']
 
 const props = defineProps({
   hideAssetBtn: {
+    type: Boolean,
+    default: false
+  },
+  /** Drawn as the sidebar's menus are: a plain panel with line icons, rather than glass and avatars. */
+  plain: {
     type: Boolean,
     default: false
   },
@@ -162,9 +199,13 @@ const offeredEditors = computed(() => {
   if (notesOnly.value) {
     return []
   }
-  return props.only.length > 0
-    ? siteStore.activeEditors.filter((editor) => props.only.includes(editor))
-    : siteStore.activeEditors
+  const editors = siteStore.activeEditors
+  // -> Markdown and Visual are two views of one source: offer the one, and the page can switch inside
+  // -> AsciiDoc is not offered for new pages; the ones already written in it stay editable
+  const offered = editors.filter(
+    (editor) => editor !== 'asciidoc' && !(editor === 'markdown' && editors.includes('visual'))
+  )
+  return props.only.length > 0 ? offered.filter((editor) => props.only.includes(editor)) : offered
 })
 
 /**

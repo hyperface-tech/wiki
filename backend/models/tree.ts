@@ -90,6 +90,14 @@ export interface BrowseItem {
   icon: string | null
   isPage: boolean
   isFolder: boolean
+  /** The page's id, null for an entry that is only a folder. */
+  pageId: string | null
+  /** The folder's id, null for an entry that is only a page. */
+  folderId: string | null
+  /** Where it was dragged to among its siblings; null for one never placed. */
+  position: number | null
+  /** The page's status, null for an entry that is only a folder. */
+  status: 'draft' | 'readyForReview' | 'verified' | null
   /**
    * The page's own tags, empty for an entry that is only a folder. Not shown — the response schema
    * drops it — but a rule may address pages by tag and the route filters this listing by
@@ -579,18 +587,22 @@ class Tree {
    *
    * @param path Slash-separated path of the folder to list. The site root when empty.
    * @param unpublished Whether a page that is not live may be listed. See `pageIsVisible`.
+   * @param includeEmpty List a folder holding no page a reader may open too -- for whoever manages
+   *   this folder, who has just made one and has to be able to put something in it.
    * @returns The level, or null when there is no such folder
    */
   async browse({
     siteId,
     path,
     locale,
-    unpublished = false
+    unpublished = false,
+    includeEmpty = false
   }: {
     siteId: string
     path?: string | null
     locale: string
     unpublished?: Unpublished
+    includeEmpty?: boolean
   }): Promise<BrowseLevel | null> {
     const encodedPath = encodeTreePath(path)
     const basePath = decodeTreePath(encodedPath)
@@ -659,11 +671,14 @@ class Tree {
     */
     const rows = await WIKI.db
       .select({
+        id: treeTable.id,
         type: treeTable.type,
         fileName: treeTable.fileName,
         title: treeTable.title,
         tags: treeTable.tags,
+        position: treeTable.position,
         icon: pagesTable.icon,
+        status: pagesTable.status,
         isLive: sql<boolean>`${liveCondition(pagesTable)}`.mapWith(Boolean),
         holdsVisiblePages: sql<boolean>`${holdsVisiblePages}`.mapWith(Boolean)
       })
@@ -685,7 +700,7 @@ class Tree {
 
     const merged = new Map<string, BrowseItem>()
     for (const row of rows.slice(0, MAX_BROWSE)) {
-      if (row.type === 'folder' && !row.holdsVisiblePages) {
+      if (row.type === 'folder' && !row.holdsVisiblePages && !includeEmpty) {
         continue
       }
       const rowPath = basePath ? `${basePath}/${row.fileName}` : row.fileName
@@ -707,16 +722,25 @@ class Tree {
         icon: null,
         isPage: false,
         isFolder: false,
+        pageId: null,
+        folderId: null,
+        position: null,
+        status: null,
         tags: []
       }
+      // -> A page and its folder are placed together, so either row's position stands for the pair
+      entry.position ??= row.position
       if (row.type === 'folder') {
         entry.isFolder = true
+        entry.folderId = row.id
       } else {
+        entry.pageId = row.id
         entry.isPage = true
         // -> The page is the thing a reader clicks, so it names the row when both exist -- and its
         //    tags are the entry's, a folder having none of its own
         entry.title = row.title
         entry.icon = row.icon
+        entry.status = row.status
         entry.tags = row.tags ?? []
       }
       merged.set(row.fileName, entry)
@@ -726,11 +750,52 @@ class Tree {
       path: basePath,
       title,
       truncated: rows.length > MAX_BROWSE,
-      // -> Folders first, as a file browser lists them; an entry that is both belongs with them
-      items: [...merged.values()].sort((a, b) =>
-        a.isFolder === b.isFolder ? a.title.localeCompare(b.title) : a.isFolder ? -1 : 1
+      // -> Where they were dragged to first; the rest after them, folders first as a file browser
+      //    lists them (an entry that is both belongs with them), then by title
+      items: [...merged.values()].sort(
+        (a, b) =>
+          (a.position ?? Infinity) - (b.position ?? Infinity) ||
+          (a.isFolder === b.isFolder ? a.title.localeCompare(b.title) : a.isFolder ? -1 : 1)
       )
     }
+  }
+
+  /**
+   * Place a folder's entries in the order given, as the sidebar's tree lists them.
+   *
+   * By file name, since a page and the folder at its path are one entry in that tree and move
+   * together. Entries not named keep whatever position they had.
+   *
+   * @param path Slash-separated path of the folder whose entries these are. Empty for the site root.
+   * @param fileNames The entries, first to last.
+   */
+  async reorder({
+    siteId,
+    locale,
+    path,
+    fileNames
+  }: {
+    siteId: string
+    locale: string
+    path: string
+    fileNames: string[]
+  }): Promise<void> {
+    const folderPath = encodeTreePath(path)
+    await WIKI.db.transaction(async (trx) => {
+      for (const [position, fileName] of fileNames.entries()) {
+        await trx
+          .update(treeTable)
+          .set({ position })
+          .where(
+            and(
+              eq(treeTable.siteId, siteId),
+              eq(treeTable.locale, locale),
+              eq(treeTable.folderPath, folderPath),
+              eq(treeTable.fileName, fileName)
+            )
+          )
+      }
+    })
   }
 
   /**

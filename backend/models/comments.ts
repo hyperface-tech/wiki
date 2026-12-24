@@ -4,6 +4,7 @@ import { load } from 'js-yaml'
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import {
   commentAnnotations as annotationsTable,
+  commentReactions as reactionsTable,
   comments as commentsTable,
   pages as pagesTable,
   users as usersTable
@@ -124,6 +125,55 @@ const DEFAULT_POST_COOLDOWN = 30
 export const HANDLE_PATTERN = /^[A-Za-z0-9_-]{3,32}$/
 
 /**
+ * The emoji a comment can be reacted with. A short fixed set, as most tools offer, so that reactions
+ * gather on a few rather than scattering across hundreds -- and so nothing stored is free text.
+ */
+export const COMMENT_REACTIONS = [
+  '👍',
+  '❤️',
+  '🎉',
+  '👏',
+  '😄',
+  '😮',
+  '👀',
+  '👎',
+  '😂',
+  '😢',
+  '🙏',
+  '🔥',
+  '🚀',
+  '✅',
+  '❌',
+  '💯',
+  '🤔',
+  '💡',
+  '🙌',
+  '💪',
+  '⭐',
+  '✨',
+  '🎯',
+  '🏆',
+  '🐛',
+  '⚠️',
+  '🚧',
+  '🛠️',
+  '🔍',
+  '📌',
+  '📝',
+  '📈',
+  '🚢',
+  '⏳',
+  '🤝',
+  '👌',
+  '❓',
+  '❗',
+  '☕'
+] as const
+
+/** What a thread can be labelled as being about. Translated as `common.comments.label.<key>`. */
+export const COMMENT_LABELS = ['question', 'bug', 'idea', 'decision', 'todo'] as const
+
+/**
  * A mention as it is written in a comment: `@handle`.
  *
  * The lookbehind is what keeps an email address and a path from being read as one — `a@b.com` and
@@ -131,6 +181,10 @@ export const HANDLE_PATTERN = /^[A-Za-z0-9_-]{3,32}$/
  * here and in the renderer, so a mention never silently becomes a link to the wrong person.
  */
 const MENTION_PATTERN = /(?<![\w@/])@([A-Za-z0-9_-]{3,32})/g
+
+/** A link to a comment, as the comment box's link previews read one: `…#comment-<id>`. */
+const COMMENT_LINK_PATTERN =
+  /#comment-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi
 
 /** How long the spam check gets before the comment is let through, in milliseconds. */
 const AKISMET_TIMEOUT = 5000
@@ -269,6 +323,16 @@ export interface CommentEntry {
    * explains it (`feedback.setStatus`). Null for every other comment.
    */
   statusChange: { from: string; to: string } | null
+  /** What its thread is labelled as being about. Empty on a reply. See `COMMENT_LABELS`. */
+  labels: string[]
+  /** Who reacted with what, one entry per emoji in `COMMENT_REACTIONS` order, none for an unused one. */
+  reactions: CommentReaction[]
+}
+
+/** One emoji on one comment, and who chose it -- the names are what a hover over it lists. */
+export interface CommentReaction {
+  emoji: string
+  users: { id: string; name: string }[]
 }
 
 /**
@@ -757,6 +821,7 @@ class Comments {
         authorId: commentsTable.authorId,
         deletedAt: commentsTable.deletedAt,
         meta: commentsTable.meta,
+        labels: commentsTable.labels,
         storedName: commentsTable.authorName,
         userName: usersTable.name,
         userHandle: usersTable.handle,
@@ -768,6 +833,7 @@ class Comments {
       .orderBy(asc(commentsTable.createdAt))
       .limit(limit)
     const annotations = await this.annotationsFor(rows.map((row) => row.id))
+    const reactions = await this.reactionsFor(rows.map((row) => row.id))
     return rows.map((row) => ({
       id: row.id,
       parentId: row.parentId,
@@ -783,7 +849,9 @@ class Comments {
       isGuest: row.authorId === null && !row.deletedAt,
       isDeleted: Boolean(row.deletedAt),
       annotations: annotations.get(row.id) ?? [],
-      statusChange: row.deletedAt ? null : statusChangeOf(row.meta)
+      statusChange: row.deletedAt ? null : statusChangeOf(row.meta),
+      labels: row.deletedAt ? [] : row.labels,
+      reactions: reactions.get(row.id) ?? []
     }))
   }
 
@@ -979,6 +1047,8 @@ class Comments {
         authorId: commentsTable.authorId,
         authorEmail: commentsTable.authorEmail,
         authorIP: commentsTable.authorIP,
+        authorName: commentsTable.authorName,
+        createdAt: commentsTable.createdAt,
         deletedAt: commentsTable.deletedAt,
         pageId: commentsTable.pageId,
         path: pagesTable.path,
@@ -1093,7 +1163,14 @@ class Comments {
       .set({ content, updatedAt: new Date() })
       .where(eq(commentsTable.id, commentId))
       .returning()
-    return row ? this.describe(row, (await this.annotationsFor([row.id])).get(row.id)) : null
+    if (!row) {
+      return null
+    }
+    return this.describe(
+      row,
+      (await this.annotationsFor([row.id])).get(row.id),
+      (await this.reactionsFor([row.id])).get(row.id)
+    )
   }
 
   /**
@@ -1159,6 +1236,88 @@ class Comments {
       byComment.set(annotation.commentId, list)
     }
     return byComment
+  }
+
+  /** The reactions on each of some comments, in `COMMENT_REACTIONS` order. */
+  async reactionsFor(commentIds: string[]): Promise<Map<string, CommentReaction[]>> {
+    const byComment = new Map<string, CommentReaction[]>()
+    if (commentIds.length < 1) {
+      return byComment
+    }
+    const rows = await WIKI.db
+      .select({
+        commentId: reactionsTable.commentId,
+        emoji: reactionsTable.emoji,
+        userId: reactionsTable.userId,
+        name: usersTable.name
+      })
+      .from(reactionsTable)
+      .innerJoin(usersTable, eq(usersTable.id, reactionsTable.userId))
+      .where(inArray(reactionsTable.commentId, commentIds))
+      .orderBy(asc(reactionsTable.createdAt))
+    const order = (emoji: string) => COMMENT_REACTIONS.indexOf(emoji as any)
+    for (const row of rows) {
+      const list = byComment.get(row.commentId) ?? []
+      let entry = list.find((r) => r.emoji === row.emoji)
+      if (!entry) {
+        entry = { emoji: row.emoji, users: [] }
+        list.push(entry)
+        list.sort((a, b) => order(a.emoji) - order(b.emoji))
+      }
+      entry.users.push({ id: row.userId, name: row.name })
+      byComment.set(row.commentId, list)
+    }
+    return byComment
+  }
+
+  /**
+   * Add or take back one person's reaction. Idempotent both ways: reacting twice is one reaction, and
+   * taking back one that is not there changes nothing.
+   *
+   * @returns The comment's reactions as they now stand.
+   */
+  async setReaction(
+    commentId: string,
+    userId: string,
+    emoji: string,
+    active: boolean
+  ): Promise<CommentReaction[]> {
+    if (!COMMENT_REACTIONS.includes(emoji as any)) {
+      throw new Error('ERR_INVALID_REACTION')
+    }
+    if (active) {
+      await WIKI.db
+        .insert(reactionsTable)
+        .values({ commentId, userId, emoji })
+        .onConflictDoNothing()
+    } else {
+      await WIKI.db
+        .delete(reactionsTable)
+        .where(
+          and(
+            eq(reactionsTable.commentId, commentId),
+            eq(reactionsTable.userId, userId),
+            eq(reactionsTable.emoji, emoji)
+          )
+        )
+    }
+    return (await this.reactionsFor([commentId])).get(commentId) ?? []
+  }
+
+  /**
+   * Replace a thread's labels. Unknown ones are refused rather than dropped, and the list is kept in
+   * `COMMENT_LABELS` order with each label once, so two saves of the same choice store the same value.
+   */
+  async setLabels(commentId: string, labels: string[]): Promise<string[]> {
+    if (labels.some((label) => !COMMENT_LABELS.includes(label as any))) {
+      throw new Error('ERR_INVALID_LABEL')
+    }
+    const stored = COMMENT_LABELS.filter((label) => labels.includes(label))
+    await WIKI.db
+      .update(commentsTable)
+      .set({ labels: stored })
+      .where(eq(commentsTable.id, commentId))
+    return stored
   }
 
   /** How many annotations a comment carries. What decides whether its own text may be empty. */
@@ -1291,6 +1450,38 @@ class Comments {
    *
    * Only what is written — whether each one names anybody is for whoever looks them up.
    */
+  /** The comments a comment links to, by id, lowercased and each once. */
+  linkedCommentIds(content: string): string[] {
+    return [
+      ...new Set(
+        [...content.matchAll(COMMENT_LINK_PATTERN)].map((match) => match[1]!.toLowerCase())
+      )
+    ]
+  }
+
+  /**
+   * Who wrote the comments these are, on this site, for telling them they were linked to: accounts
+   * only, a deleted comment's nobody, and never `except` -- whoever is doing the linking.
+   */
+  async authorsOf(commentIds: string[], siteId: string, except: string | null): Promise<string[]> {
+    if (commentIds.length < 1) {
+      return []
+    }
+    const rows = await WIKI.db
+      .selectDistinct({ authorId: commentsTable.authorId })
+      .from(commentsTable)
+      .innerJoin(pagesTable, eq(pagesTable.id, commentsTable.pageId))
+      .where(
+        and(
+          inArray(commentsTable.id, commentIds.slice(0, 50)),
+          eq(pagesTable.siteId, siteId),
+          isNull(commentsTable.deletedAt),
+          isNotNull(commentsTable.authorId)
+        )
+      )
+    return rows.map((row) => row.authorId!).filter((id) => id !== except)
+  }
+
   mentionedHandles(content: string): string[] {
     return [
       ...new Set([...content.matchAll(MENTION_PATTERN)].map((match) => match[1]!.toLowerCase()))
@@ -1455,7 +1646,8 @@ class Comments {
   /** One stored row as the API answers with it, for a write that already knows its author. */
   private describe(
     row: typeof commentsTable.$inferSelect,
-    annotations: AnnotationEntry[] = []
+    annotations: AnnotationEntry[] = [],
+    reactions: CommentReaction[] = []
   ): CommentEntry {
     return {
       id: row.id,
@@ -1470,7 +1662,9 @@ class Comments {
       isGuest: row.authorId === null && !row.deletedAt,
       isDeleted: Boolean(row.deletedAt),
       annotations,
-      statusChange: row.deletedAt ? null : statusChangeOf(row.meta)
+      statusChange: row.deletedAt ? null : statusChangeOf(row.meta),
+      labels: row.deletedAt ? [] : row.labels,
+      reactions
     }
   }
 }

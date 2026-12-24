@@ -8,7 +8,7 @@
     class="w-toggle w-unstyled inline-flex flex-nowrap items-center gap-2 rounded outline-offset-2 focus-visible:outline-2"
     :class="[
       isDisabled ? 'w-toggle--disabled pointer-events-none' : 'cursor-pointer',
-      { 'w-toggle--dark': dark }
+      { 'w-toggle--dark': dark, 'w-toggle--flat': flat }
     ]"
     @click="toggle">
     <span
@@ -83,6 +83,11 @@ const props = defineProps({
     default: null
   },
   dense: {
+    type: Boolean,
+    default: false
+  },
+  /** A plain switch -- a grey track that turns the primary colour, a white knob -- without the relief. */
+  flat: {
     type: Boolean,
     default: false
   },
@@ -339,5 +344,53 @@ function toggle() {
   .w-toggle__glow {
     transition-duration: 0.01ms;
   }
+}
+
+/* -> Flat: no glow, no mark, no relief */
+.w-toggle--flat .w-toggle__glow-clip,
+.w-toggle--flat .w-toggle__mark,
+.w-toggle--flat .w-toggle__mark-shadow {
+  display: none;
+}
+
+.w-toggle--flat .w-toggle__track {
+  height: 20px;
+  width: 36px;
+  border: 0;
+  background: #ced4da;
+  box-shadow: none;
+  transition: background-color 0.15s var(--ease-standard);
+}
+
+.w-toggle--flat .w-toggle__knob {
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: translate 0.15s var(--ease-standard);
+}
+
+.w-toggle--flat .w-toggle__knob {
+  translate: 2px 0;
+}
+
+.w-toggle--flat[aria-checked='true'] .w-toggle__knob {
+  translate: 18px 0;
+}
+
+.w-toggle--flat[aria-checked='true'] .w-toggle__track {
+  background: var(--color-primary);
+}
+
+.w-toggle--flat:hover:not(.w-toggle--disabled) .w-toggle__track {
+  filter: brightness(0.95);
+}
+
+:global(body.body--dark) .w-toggle--flat .w-toggle__track {
+  background: #4a4a46;
+}
+
+:global(body.body--dark) .w-toggle--flat[aria-checked='true'] .w-toggle__track {
+  background: var(--color-primary);
 }
 </style>

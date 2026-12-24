@@ -225,6 +225,21 @@ export async function registerSchemas(app: FastifyInstance): Promise<void> {
         description:
           'The page is locked against edits — unrelated to `isLocked`, which is about its password. While set, saving, converting, moving or deleting the page, and changing its owners or lifecycle rules, answers 423, as does suggesting an edit to it. Set and cleared with `PUT …/edit-lock`, which needs `manage:pages` on the page.'
       },
+      status: {
+        type: 'string',
+        enum: ['draft', 'readyForReview', 'verified'],
+        description:
+          "How far the page's content has got: `draft`, `readyForReview` or `verified`. Not `publishState`, which is whether readers can see the page. Set with `PUT …/status`; not part of a version."
+      },
+      statusUpdatedAt: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When the status was last set. Null for a page whose status was never set.'
+      },
+      statusUpdatedByName: {
+        type: ['string', 'null'],
+        description: 'Who last set the status. Null when nobody has, or that account is gone.'
+      },
       isTemplate: {
         type: 'boolean',
         description:

@@ -134,6 +134,9 @@ const props = defineProps({
 
 const emit = defineEmits(['select'])
 
+// -> Opened from the slash menu too, where there is no button to click
+defineExpose({ show: () => menuRef.value?.show() })
+
 // I18N
 
 const { t } = useI18n()
