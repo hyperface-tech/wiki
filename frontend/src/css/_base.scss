@@ -732,3 +732,77 @@ body.body--dark:not(.body--header-light) {
     opacity: 0.5;
   }
 }
+
+// ------------------------------------------------------------------
+// BUTTONS, refined -- one calm control: 14px labels, 16px icons, soft states, a clear focus ring
+// ------------------------------------------------------------------
+
+.w-btn {
+  transition:
+    background-color 0.15s var(--ease-standard),
+    border-color 0.15s var(--ease-standard),
+    box-shadow 0.15s var(--ease-standard),
+    filter 0.15s var(--ease-standard),
+    transform 0.1s var(--ease-standard),
+    opacity 0.15s var(--ease-standard);
+
+  &:not(.rounded-full):not(.corner-btn) {
+    gap: 0;
+    font-size: 14px;
+    padding-inline: 14px !important;
+
+    // -> The icon and the label sit 6px apart, the icon at the label's own scale
+    .w-icon {
+      font-size: 16px !important;
+    }
+
+    .inline-flex {
+      gap: 6px;
+    }
+  }
+
+  // -> Icon-only round buttons: a square 32px target with an 18px glyph
+  &.rounded-full:not(.corner-btn) .w-icon {
+    font-size: 18px !important;
+  }
+
+  // -> Filled: a step darker on hover and on press, never brighter
+  &[style*='background-color']:hover {
+    filter: brightness(0.92);
+  }
+
+  &[style*='background-color']:active {
+    filter: brightness(0.86);
+  }
+
+  // -> Flat and outlined: a soft grey wash on hover, a deeper one on press
+  &:not([style*='background-color']):hover {
+    background-color: rgb(128 128 128 / 0.12);
+  }
+
+  &:not([style*='background-color']):active {
+    background-color: rgb(128 128 128 / 0.2);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #339af0;
+    outline-offset: 2px;
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+    filter: none;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-btn:active {
+    transform: none;
+  }
+}
