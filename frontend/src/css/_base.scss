@@ -353,6 +353,36 @@ body::-webkit-scrollbar-thumb {
     font-size: 13.5px;
   }
 
+  // -> Menu rows carry a small quiet tile, not the big white one the lists use
+  .w-item {
+    min-height: 36px;
+    padding-block: 3px;
+  }
+
+  .w-item-section--avatar {
+    min-width: 0;
+    padding-inline-end: 10px;
+  }
+
+  .blueprint-icon {
+    width: 28px !important;
+    height: 28px !important;
+    min-height: 0 !important;
+    border-radius: 6px;
+    box-shadow: none !important;
+    background-color: #f1f3f5 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1) !important;
+    }
+
+    .w-icon {
+      font-size: 18px !important;
+      width: 18px;
+      height: 18px;
+    }
+  }
+
   .w-separator {
     @at-root .body--light & {
       background-color: #e9ecef;
