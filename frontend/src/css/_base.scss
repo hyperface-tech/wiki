@@ -806,3 +806,85 @@ body.body--dark:not(.body--header-light) {
     transform: none;
   }
 }
+
+// ------------------------------------------------------------------
+// SELECT DROPDOWNS AND THEIR CHIPS -- flat everywhere
+// ------------------------------------------------------------------
+//
+// The menu a WSelect opens is teleported to the body, so it is styled by its own class. A hairline
+// panel, quiet options with a tint under the pointer, the chosen one a blue wash with its tick; and the
+// values a multiple or chip select holds are grey tiles, not faint pills.
+
+.w-select-menu {
+  padding: 4px;
+  border-radius: 8px;
+  background-image: none !important;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14) !important;
+
+  @at-root .body--light & {
+    background-color: #fff !important;
+    color: #212529;
+    border: 1px solid #dee2e6;
+  }
+  @at-root .body--dark & {
+    background-color: #2b2b29 !important;
+    color: #ececed;
+    border: 1px solid #4a4a46;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.5) !important;
+  }
+
+  .w-select-list {
+    gap: 1px;
+  }
+
+  .w-select-option {
+    min-height: 34px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 6px;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 400;
+
+    &.w-select-option--active {
+      background-color: #f1f3f5 !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(255 255 255 / 0.07) !important;
+      }
+    }
+
+    &.w-select-option--keyboard {
+      outline: none !important;
+    }
+
+    &[aria-selected='true'] {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+      font-weight: 500;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.16) !important;
+        color: #74c0fc !important;
+      }
+    }
+  }
+}
+
+.w-select .w-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 13px !important;
+  line-height: 18px !important;
+
+  @at-root .body--light & {
+    background-color: #f1f3f5 !important;
+    color: #495057;
+  }
+  @at-root .body--dark & {
+    background-color: rgb(255 255 255 / 0.1) !important;
+    color: rgb(255 255 255 / 0.85);
+  }
+}
