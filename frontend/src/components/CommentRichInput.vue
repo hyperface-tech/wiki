@@ -611,6 +611,14 @@ defineExpose({
     const match = /(?:^|[^\w@/])@([A-Za-z0-9_-]{0,32})$/.exec(before)
     return match ? { query: match[1], start: $from.pos - match[1].length - 1 } : null
   },
+  /** Where the caret is on screen, for a popup to sit beside it, or null. */
+  caretRect() {
+    if (!view) {
+      return null
+    }
+    const { left, top, bottom } = view.coordsAtPos(view.state.selection.from)
+    return { left, top, bottom }
+  },
   /** Puts text in place of everything from `start` to the caret. */
   replaceToCaret(start, text) {
     if (!view) {

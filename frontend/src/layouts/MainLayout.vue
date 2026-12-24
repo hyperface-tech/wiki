@@ -23,7 +23,27 @@
       :width="sidebarWidth"
       :overlay-below="SIDEBAR_OVERLAY_BELOW"
       :side="sidebarSide === `right` ? `right` : `left`">
-      <div v-if="isSidebarMini" class="sidebar-mini flex flex-col items-stretch">
+      <div v-if="isSidebarRail" class="sidebar-rail">
+        <button
+          type="button"
+          class="sidebar-toggle-btn sidebar-toggle-btn--rail"
+          :aria-label="t(`common.sidebar.show`)"
+          @click="toggleCollapsed">
+          <w-icon
+            :name="
+              sidebarSide === `right`
+                ? `tabler:layout-sidebar-right-expand`
+                : `tabler:layout-sidebar-left-expand`
+            "
+            size="18px" />
+          <w-tooltip
+            :anchor="sidebarSide === `right` ? `center left` : `center right`"
+            :self="sidebarSide === `right` ? `center right` : `center left`">
+            {{ t('common.sidebar.show') }}
+          </w-tooltip>
+        </button>
+      </div>
+      <div v-else-if="isSidebarMini" class="sidebar-mini flex flex-col items-stretch">
         <w-btn
           v-if="siteStore.locales.showMenu"
           class="py-4"
@@ -98,22 +118,6 @@
       `.corner-btn`. No margin, so the button is not a disc hovering near the edge of a small screen but
       a piece of the screen's own corner, and every pixel of it is inside the viewport.
     -->
-    <button
-      v-if="showExpandBtn"
-      type="button"
-      class="sidebar-toggle-btn sidebar-toggle-btn--expand"
-      :class="{ 'is-right': sidebarSide === `right` }"
-      :aria-label="t(`common.sidebar.show`)"
-      @click="toggleCollapsed">
-      <w-icon
-        :name="
-          sidebarSide === `right`
-            ? `tabler:layout-sidebar-right-expand`
-            : `tabler:layout-sidebar-left-expand`
-        "
-        size="18px" />
-      <w-tooltip>{{ t('common.sidebar.show') }}</w-tooltip>
-    </button>
     <transition name="corner-btn">
       <div v-if="showSidebarBtn" class="fixed bottom-0 left-0 z-30">
         <w-btn
@@ -303,9 +307,7 @@ const isSidebarAvailable = computed(() => {
  * closed when its scrim is tapped, and with no listener for that the request went nowhere.
  */
 const isSidebarOpen = computed({
-  get: () =>
-    isSidebarAvailable.value &&
-    (isWideViewport.value ? !isSidebarCollapsed.value : isNarrowSidebarOpen.value),
+  get: () => isSidebarAvailable.value && (isWideViewport.value || isNarrowSidebarOpen.value),
   // -> Only ever reached from the scrim, which exists only while overlaying
   set: (val) => {
     isNarrowSidebarOpen.value = val
@@ -321,10 +323,8 @@ const showSidebarBtn = computed(() => {
   return isSidebarAvailable.value && !isWideViewport.value && !isNarrowSidebarOpen.value
 })
 
-/** The way back on a wide viewport, where the sidebar was put away. */
-const showExpandBtn = computed(
-  () => isSidebarAvailable.value && isWideViewport.value && isSidebarCollapsed.value
-)
+/** Put away on a wide viewport: the drawer shrinks to a rail holding only the way back. */
+const isSidebarRail = computed(() => isWideViewport.value && isSidebarCollapsed.value)
 
 const isSidebarMini = computed(() => {
   return ['hide', 'hideExact'].includes(pageStore.navigationMode) || !pageStore.navigationId
@@ -333,6 +333,7 @@ const isSidebarMini = computed(() => {
 /** Sidebar widths, in px: the full nav, and the icon rail it collapses to. */
 const SIDEBAR_WIDTH = 280
 const SIDEBAR_WIDTH_MINI = 56
+const SIDEBAR_WIDTH_RAIL = 44
 const SIDEBAR_WIDTH_MIN = 220
 const SIDEBAR_WIDTH_MAX = 480
 
@@ -352,7 +353,11 @@ const sidebarFullWidth = ref(storedSidebarWidth())
 const isResizing = ref(false)
 
 const sidebarWidth = computed(() =>
-  isSidebarMini.value ? SIDEBAR_WIDTH_MINI : sidebarFullWidth.value
+  isSidebarRail.value
+    ? SIDEBAR_WIDTH_RAIL
+    : isSidebarMini.value
+      ? SIDEBAR_WIDTH_MINI
+      : sidebarFullWidth.value
 )
 
 function saveSidebarWidth() {
@@ -403,7 +408,7 @@ const sidebarSide = computed(() => siteStore.sidebarSide(commonStore.locale))
 const scrollerAnchorX = computed(() => {
   // -> No separate test for `sidebarPosition === 'off'`: that IS `sideNavIsDisabled`, which
   //    `isSidebarAvailable` already asks
-  if (!isWideViewport.value || !isSidebarAvailable.value || isSidebarCollapsed.value) {
+  if (!isWideViewport.value || !isSidebarAvailable.value) {
     return null
   }
   return sidebarSide.value === 'right' ? '100%' : `${sidebarWidth.value}px`
@@ -479,18 +484,17 @@ function openSidebar() {
     color: inherit;
   }
 
-  // -> Put away: a fixed opener under the header, on the edge the sidebar was on
-  &--expand {
-    position: fixed;
-    top: 52px;
-    right: auto;
-    left: 8px;
-
-    &.is-right {
-      right: 8px;
-      left: auto;
-    }
+  // -> In the rail: in flow at the top, centred in its column
+  &--rail {
+    position: static;
+    margin: 8px auto 0;
   }
+}
+
+.sidebar-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .sidebar-resize-handle {

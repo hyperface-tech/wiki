@@ -19,7 +19,7 @@
       textarea needs a mirrored copy of it to measure against, which is a great deal of machinery for
       a list of eight names.
     -->
-    <div class="relative">
+    <div ref="wrapEl" class="relative">
       <comment-rich-input
         ref="inputEl"
         :rows="rows"
@@ -35,6 +35,7 @@
       -->
       <div
         class="page-comment-mentions"
+        :style="state.mentionPos"
         v-if="state.mentions.length > 0 || state.mentionsEmpty"
         role="listbox">
         <button
@@ -208,6 +209,7 @@ const { t } = useI18n()
 // DATA
 
 const inputEl = ref(null)
+const wrapEl = ref(null)
 
 const state = reactive({
   /** The handles offered for the `@` being typed, empty whenever the menu is closed. */
@@ -216,7 +218,9 @@ const state = reactive({
   /** Asked, and nobody matched: the menu stays open to say so. */
   mentionsEmpty: false,
   /** Where in the text the `@` of the word being completed sits. */
-  mentionStart: -1
+  mentionStart: -1,
+  /** Where the menu sits: beside the `@` being typed, as Confluence's does. */
+  mentionPos: {}
 })
 
 // COMPUTED
@@ -286,6 +290,26 @@ function closeMentions() {
   state.mentionStart = -1
 }
 
+const MENTION_MENU_WIDTH = 300
+const MENTION_MENU_HEIGHT = 240
+
+/** Pin the menu under the caret, or over it where the window has no room below. */
+function placeMentions() {
+  const caret = inputEl.value?.caretRect()
+  const wrap = wrapEl.value?.getBoundingClientRect()
+  if (!caret || !wrap) {
+    state.mentionPos = {}
+    return
+  }
+  const left = Math.max(0, Math.min(caret.left - wrap.left, wrap.width - MENTION_MENU_WIDTH))
+  // -> About 40px a row, so a short list is not flipped for room a long one would need
+  const height = Math.min(MENTION_MENU_HEIGHT, Math.max(1, state.mentions.length) * 40 + 8)
+  const below = caret.bottom + height + 8 <= window.innerHeight
+  state.mentionPos = below
+    ? { left: `${left}px`, top: `${caret.bottom - wrap.top + 4}px`, bottom: 'auto' }
+    : { left: `${left}px`, top: 'auto', bottom: `${wrap.bottom - caret.top + 4}px` }
+}
+
 /** The `@word` the caret is sitting in, if it is sitting in one. */
 function mentionUnderCaret() {
   return inputEl.value?.mentionUnderCaret() ?? null
@@ -310,6 +334,7 @@ const fetchMentions = debounce(async (query, start) => {
     state.mentions = results ?? []
     state.mentionsEmpty = state.mentions.length < 1
     state.mentionIndex = 0
+    placeMentions()
   } catch {
     closeMentions()
   }
@@ -387,18 +412,20 @@ defineExpose({
 .page-comment-mentions {
   position: absolute;
   z-index: 10;
-  left: 8px;
-  right: 8px;
-  top: calc(100% - 4px);
-  max-width: 320px;
+  width: 300px;
+  max-width: 100%;
   max-height: 240px;
   overflow-y: auto;
-  border-radius: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid #dee2e6;
   background-color: #fff;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
 
   .body--dark & {
-    background-color: $grey-9;
+    border-color: #4a4a46;
+    background-color: #2b2b29;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   }
 }
 
@@ -414,8 +441,9 @@ defineExpose({
   width: 100%;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border: none;
+  border-radius: 6px;
   background: transparent;
   text-align: left;
   cursor: pointer;
