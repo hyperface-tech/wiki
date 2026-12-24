@@ -594,6 +594,11 @@ onMounted(async () => {
     }
   }
 
+  // -> The root folder's purple is the old accent; it reads as any other folder until chosen
+  .treeview-label-text.text-purple {
+    color: inherit !important;
+  }
+
   .treeview-label {
     min-height: 34px;
     margin: 1px 8px;
@@ -660,6 +665,7 @@ onMounted(async () => {
 
   // -> The footer: the chosen target as a hairline-topped strip
   > .w-card-section:last-of-type {
+    background-color: transparent !important;
     border-top: 1px solid #e9ecef;
 
     @at-root .body--dark & {
