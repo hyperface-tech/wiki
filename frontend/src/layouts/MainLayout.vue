@@ -51,6 +51,17 @@
         <!-- -> Docmost's sidebar: the site and its language, quick links, the site's own menu where it
              has one, then the page tree -->
         <sidebar-pages />
+        <div
+          v-if="isWideViewport"
+          class="sidebar-resize-handle"
+          :class="{ 'is-dragging': isResizing, 'is-right': sidebarSide === `right` }"
+          role="separator"
+          aria-orientation="vertical"
+          :aria-valuenow="sidebarFullWidth"
+          :aria-valuemin="SIDEBAR_WIDTH_MIN"
+          :aria-valuemax="SIDEBAR_WIDTH_MAX"
+          @pointerdown="startResize"
+          @dblclick="resetWidth" />
       </template>
     </w-drawer>
     <!--
@@ -272,8 +283,60 @@ const isSidebarMini = computed(() => {
 /** Sidebar widths, in px: the full nav, and the icon rail it collapses to. */
 const SIDEBAR_WIDTH = 280
 const SIDEBAR_WIDTH_MINI = 56
+const SIDEBAR_WIDTH_MIN = 220
+const SIDEBAR_WIDTH_MAX = 480
 
-const sidebarWidth = computed(() => (isSidebarMini.value ? SIDEBAR_WIDTH_MINI : SIDEBAR_WIDTH))
+// -> The reader's own width, kept in the browser; a blocked store just means it is not remembered
+function storedSidebarWidth() {
+  try {
+    const stored = Number.parseInt(localStorage.getItem('sidebarWidth'), 10)
+    return Number.isFinite(stored)
+      ? Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, stored))
+      : SIDEBAR_WIDTH
+  } catch {
+    return SIDEBAR_WIDTH
+  }
+}
+
+const sidebarFullWidth = ref(storedSidebarWidth())
+const isResizing = ref(false)
+
+const sidebarWidth = computed(() =>
+  isSidebarMini.value ? SIDEBAR_WIDTH_MINI : sidebarFullWidth.value
+)
+
+function saveSidebarWidth() {
+  try {
+    localStorage.setItem('sidebarWidth', String(sidebarFullWidth.value))
+  } catch {
+    // -> Not remembered, still resized
+  }
+}
+
+function startResize(ev) {
+  ev.preventDefault()
+  isResizing.value = true
+  const onRight = sidebarSide.value === 'right'
+  const move = (e) => {
+    const next = onRight ? window.innerWidth - e.clientX : e.clientX
+    sidebarFullWidth.value = Math.round(
+      Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, next))
+    )
+  }
+  const stop = () => {
+    isResizing.value = false
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', stop)
+    saveSidebarWidth()
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', stop)
+}
+
+function resetWidth() {
+  sidebarFullWidth.value = SIDEBAR_WIDTH
+  saveSidebarWidth()
+}
 
 /** The edge of the window the sidebar is on, for the interface's locale -- see `siteStore.sidebarSide`. */
 const sidebarSide = computed(() => siteStore.sidebarSide(commonStore.locale))
@@ -323,6 +386,48 @@ function openSidebar() {
 </script>
 
 <style lang="scss">
+// -> The drag handle on the sidebar's inner edge: a thin strip that shows a blue line on hover
+.w-drawer.bg-sidebar:not(.w-drawer--overlay) {
+  position: relative;
+}
+
+.sidebar-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -3px;
+  z-index: 5;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+
+  &.is-right {
+    right: auto;
+    left: -3px;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 2px;
+    width: 2px;
+    background-color: transparent;
+    transition: background-color 0.15s var(--ease-standard);
+  }
+
+  &:hover::after,
+  &.is-dragging::after {
+    background-color: #339af0;
+  }
+}
+
+body:has(.sidebar-resize-handle.is-dragging) {
+  cursor: col-resize;
+  user-select: none;
+}
+
 /*
   The bar's bottom edge is a dark line over a light one, drawn here as a hairline pair rather than as
   this bar's border plus `.sidebar-nav`'s top border: a border stays a whole CSS pixel on a scaled
