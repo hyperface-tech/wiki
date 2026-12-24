@@ -368,7 +368,10 @@
         <div
           v-else-if="state.mode === `form`"
           class="glossary-panel glossary-panel--form"
-          :class="{ 'is-inline': state.editingId }">
+          :class="{ 'is-inline': state.editingId }"
+          @keydown.esc.stop="cancelForm"
+          @keydown.ctrl.enter="save"
+          @keydown.meta.enter="save">
           <div class="flex items-center gap-4 mb-6">
             <!-- -> Editing a term is done where it is read, so there is no title of its own to open -->
             <h2 v-if="!state.editingId" class="glossary-term-name min-w-0 flex-1">
@@ -433,6 +436,7 @@
                   v-model="state.form.term"
                   required
                   hide-bottom-space
+                  :placeholder="t(`glossary.form.term`)"
                   :label="t(`glossary.form.term`)" />
                 <div v-if="termError" class="glossary-field-error">{{ termError }}</div>
                 <w-checkbox
@@ -445,6 +449,7 @@
               <!-- EXPANSION -->
               <w-input
                 v-model="state.form.expansion"
+                :placeholder="t(`glossary.form.expansion`)"
                 :label="t(`glossary.form.expansion`)"
                 :hint="t(`glossary.form.expansionHint`)" />
 
@@ -2656,6 +2661,75 @@ $glossary-hdr-wrap-max: 899.98px;
   .glossary-flags {
     border: 0 !important;
     background: none !important;
+  }
+}
+
+// -> Moving between reading and editing a term is one surface changing, not a page being replaced:
+//    the lead fields trade their labels for placeholders so nothing jumps, and every view fades in
+.glossary {
+  .glossary-panel,
+  .glossary-latest {
+    animation: glossary-fade-in 0.18s var(--ease-standard);
+  }
+
+  .glossary-panel--form.is-inline {
+    // -> Name, expansion and definition sit exactly where the read view draws them
+    .glossary-form-col:first-child > div:nth-child(1) .w-field-label,
+    .glossary-form-col:first-child > div:nth-child(2) .w-field-label,
+    .glossary-form-col:first-child > div:nth-child(2) .w-field-help,
+    .glossary-form-col:first-child > div:nth-child(3) > div:first-child > .text-subtitle2 {
+      display: none;
+    }
+
+    .glossary-form-col:first-child > div:nth-child(1) input {
+      padding: 0;
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .glossary-form-col:first-child > div:nth-child(2) input {
+      padding: 0;
+      font-size: 16px;
+    }
+
+    .glossary-form-col:first-child > div:nth-child(1) .w-field,
+    .glossary-form-col:first-child > div:nth-child(2) .w-field {
+      padding: 0;
+    }
+  }
+}
+
+@keyframes glossary-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glossary .glossary-panel,
+  .glossary .glossary-latest {
+    animation: none;
+  }
+}
+
+// -> The edit actions take the place of the pencil and bin, so the title does not move
+.glossary .glossary-panel--form.is-inline {
+  position: relative;
+
+  > div:first-child {
+    position: absolute;
+    top: 36px;
+    right: 0;
+    margin: 0;
+    z-index: 2;
+  }
+
+  .glossary-form-col:first-child > div:nth-child(1) .w-field-well,
+  .glossary-form-col:first-child > div:nth-child(2) .w-field-well {
+    padding-left: 0;
+    padding-right: 0;
   }
 }
 </style>
