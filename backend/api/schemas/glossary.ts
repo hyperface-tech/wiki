@@ -95,7 +95,8 @@ export async function registerSchemas(app: FastifyInstance): Promise<void> {
     type: 'object',
     properties: {
       ...summaryProperties,
-      createdAt: { type: 'string', format: 'date-time', description: 'When the term was created.' }
+      createdAt: { type: 'string', format: 'date-time', description: 'When the term was created.' },
+      definition: { type: 'string', description: 'Basic markdown, never HTML.' }
     }
   })
 

@@ -58,13 +58,13 @@ export interface GlossaryTermSummary {
   caseSensitive: boolean
   autoLink: boolean
   createdAt: string
+  definition: string
 }
 
 /** A term in full, as the main panel shows it and the form edits it. */
 export interface GlossaryTerm extends GlossaryTermSummary {
   siteId: string
   locale: string
-  definition: string
   references: GlossaryReference[]
   relatedTerms: Array<{ id: string; term: string }>
   /**
@@ -219,7 +219,8 @@ class Glossary {
         category: termsTable.category,
         caseSensitive: termsTable.caseSensitive,
         autoLink: termsTable.autoLink,
-        createdAt: termsTable.createdAt
+        createdAt: termsTable.createdAt,
+        definition: termsTable.definition
       })
       .from(termsTable)
       .where(and(eq(termsTable.siteId, siteId), eq(termsTable.locale, locale)))

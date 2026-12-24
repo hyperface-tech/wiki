@@ -177,9 +177,16 @@
           <ul class="glossary-latest-list">
             <li v-for="term of latestOnPage" :key="term.id">
               <button type="button" class="glossary-latest-row" @click="selectTerm(term.id)">
-                <span class="glossary-latest-name">{{ term.term }}</span>
-                <span v-if="term.expansion" class="glossary-latest-expansion truncate">
-                  {{ term.expansion }}
+                <span class="glossary-latest-main">
+                  <span class="glossary-latest-line">
+                    <span class="glossary-latest-name">{{ term.term }}</span>
+                    <span v-if="term.expansion" class="glossary-latest-expansion truncate">
+                      {{ term.expansion }}
+                    </span>
+                  </span>
+                  <span v-if="term.definition" class="glossary-latest-description">
+                    {{ term.definition }}
+                  </span>
                 </span>
                 <span v-if="term.category" class="glossary-latest-category">
                   {{ term.category }}
@@ -358,11 +365,16 @@
         </article>
 
         <!-- FORM -->
-        <div v-else-if="state.mode === `form`" class="glossary-panel glossary-panel--form">
+        <div
+          v-else-if="state.mode === `form`"
+          class="glossary-panel glossary-panel--form"
+          :class="{ 'is-inline': state.editingId }">
           <div class="flex items-center gap-4 mb-6">
-            <h2 class="glossary-term-name min-w-0 flex-1">
-              {{ state.editingId ? t('glossary.editTermTitle') : t('glossary.newTermTitle') }}
+            <!-- -> Editing a term is done where it is read, so there is no title of its own to open -->
+            <h2 v-if="!state.editingId" class="glossary-term-name min-w-0 flex-1">
+              {{ t('glossary.newTermTitle') }}
             </h2>
+            <w-space v-else />
             <div class="flex shrink-0 gap-2">
               <w-btn flat no-caps :label="t(`common.actions.cancel`)" @click="cancelForm" />
               <w-btn
@@ -2457,6 +2469,138 @@ $glossary-hdr-wrap-max: 899.98px;
   .glossary-latest-pages {
     color: #868e96;
     font-size: 13px;
+  }
+}
+
+// -> Docmost's type scale: the system font stack at 12 / 14 / 16 / 20, weights 500 and 600, no tracking
+.glossary {
+  .glossary-hdr-title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  > .card-header .w-btn,
+  .glossary-empty-cta,
+  .glossary-latest-head .w-btn {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .glossary-search input {
+    font-size: 14px;
+  }
+
+  .glossary-group {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .glossary-sidebar .w-item {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .glossary-grouping .w-btn-toggle__segment {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .glossary-term-name {
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0;
+  }
+
+  .glossary-term-expansion {
+    font-size: 16px;
+  }
+
+  .glossary-definition {
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .glossary-facts dt {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .glossary-facts,
+  .glossary-chip,
+  .glossary-link {
+    font-size: 14px;
+  }
+
+  .glossary-meta {
+    font-size: 12px;
+    opacity: 1;
+  }
+
+  .glossary-latest-title {
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .glossary-latest-name {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .glossary-latest-expansion {
+    font-size: 14px;
+  }
+
+  .glossary-latest-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .glossary-latest-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .glossary-latest-description {
+    display: -webkit-box;
+    overflow: hidden;
+    color: #868e96;
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .glossary-latest-category,
+  .glossary-latest-date,
+  .glossary-latest-pages {
+    font-size: 12px;
+  }
+
+  // -> Editing in place: the form sits where the term was read, one column, the name as the title
+  .glossary-panel--form.is-inline {
+    max-width: 720px;
+    margin: 0 auto;
+    padding-top: 36px;
+
+    .glossary-form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .glossary-form-col:first-child > div:first-child .w-field__native,
+    .glossary-form-col:first-child > div:first-child input {
+      font-size: 28px;
+      font-weight: 600;
+    }
   }
 }
 </style>
