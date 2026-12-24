@@ -1115,14 +1115,19 @@ $card-gutter-max: 1199.98px;
       }
     }
 
+    // -> The page icon as the sidebar draws it: the text colour on a quiet grey tile
     .w-avatar {
-      background-color: #e7f5ff !important;
-      color: #1971c2 !important;
+      background-color: #f1f3f5 !important;
+      color: inherit !important;
 
       @at-root .body--dark & {
-        background-color: rgb(77 171 247 / 0.18) !important;
-        color: #74c0fc !important;
+        background-color: rgb(255 255 255 / 0.1) !important;
+        color: inherit !important;
       }
+    }
+
+    .w-item-label:first-child {
+      color: inherit !important;
     }
 
     .w-item-label:first-child {

@@ -6,6 +6,14 @@
         <w-icon name="tabler:home" size="16px" />
         <span>{{ t('common.sidebar.home') }}</span>
       </router-link>
+      <button
+        v-if="glossaryStore.isAvailable"
+        type="button"
+        class="sidebar-pages-link"
+        @click="siteStore.openGlossary()">
+        <w-icon name="tabler:book-2" size="16px" />
+        <span>{{ t('common.sidebar.glossary') }}</span>
+      </button>
       <button type="button" class="sidebar-pages-link" @click="openSearch">
         <w-icon name="tabler:search" size="16px" />
         <span>{{ t('common.sidebar.search') }}</span>
@@ -67,6 +75,7 @@ import { notify } from '@/composables/notify'
 import { copyToClipboard } from '@/helpers/clipboard'
 
 import { useCommonStore } from '@/stores/common'
+import { useGlossaryStore } from '@/stores/glossary'
 import { usePageStore } from '@/stores/page'
 import { useSiteStore } from '@/stores/site'
 import { useUserStore } from '@/stores/user'
@@ -92,6 +101,7 @@ const router = useRouter()
 const commonStore = useCommonStore()
 const pageStore = usePageStore()
 const siteStore = useSiteStore()
+const glossaryStore = useGlossaryStore()
 const userStore = useUserStore()
 
 const state = reactive({
@@ -404,6 +414,15 @@ watch(
 )
 
 watch(() => pageStore.path, revealCurrent)
+
+// -> Asked again whenever the answer could have changed: see `accessKey`
+watch(
+  () => glossaryStore.accessKey,
+  () => {
+    glossaryStore.ensureAccess()
+  },
+  { immediate: true }
+)
 
 // -> The page being read changed its status -- by the pill, or by a save that took it back to a draft
 watch(

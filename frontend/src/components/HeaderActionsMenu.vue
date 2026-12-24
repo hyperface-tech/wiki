@@ -42,8 +42,7 @@
           choice, from the same component, as the header button on a wide screen. It anchors to this row
           because `WMenu` takes the nearest `.w-item` as its trigger.
 
-          `hide-asset-btn` because the Library submenu directly below has a File Manager row of its own,
-          and `@new-page` closes this menu once the submenu has acted: the editor opens behind it
+          `@new-page` closes this menu once the submenu has acted: the editor opens behind it
           otherwise, with the menu still floating over it.
         -->
         <!-- -> To whoever may write pages or create live notes, as the wide header's button is -->
@@ -56,18 +55,6 @@
             <w-icon name="la:angle-right" />
           </w-item-section>
           <page-new-menu hide-asset-btn offer-live-note @new-page="close" />
-        </w-item>
-        <!-- -> A submenu for the same reason as New Page above: the wide header's folder button is a menu
-                too, and this opens the same one. Everybody's, since only its File Manager row is gated -->
-        <w-item clickable>
-          <w-item-section avatar>
-            <w-icon name="mdi:museum-outline" class="text-positive" />
-          </w-item-section>
-          <w-item-section>{{ t('common.header.library') }}</w-item-section>
-          <w-item-section side>
-            <w-icon name="la:angle-right" />
-          </w-item-section>
-          <header-library-menu @navigate="close" />
         </w-item>
         <w-item v-if="userStore.authenticated" clickable to="/_inbox" @click="close">
           <w-item-section avatar>
@@ -135,7 +122,6 @@ import { useLiveNoteStore } from '@/stores/liveNote'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useUserStore } from '@/stores/user'
 
-import HeaderLibraryMenu from '@/components/HeaderLibraryMenu.vue'
 import PageNewMenu from '@/components/PageNewMenu.vue'
 
 /**

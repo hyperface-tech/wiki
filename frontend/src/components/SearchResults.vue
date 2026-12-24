@@ -890,9 +890,13 @@ function openFullSearch() {
     height: 24px;
     margin-top: 1px;
     border-radius: 4px;
-    background: #1971c2;
-    color: #fff;
+    background: #f1f3f5;
+    color: inherit;
     font-size: 16px;
+
+    @at-root .body--dark & {
+      background: rgb(255 255 255 / 0.1);
+    }
   }
 
   .search-results-result-body {
@@ -905,15 +909,11 @@ function openFullSearch() {
 
   .search-results-result-title {
     overflow: hidden;
-    color: #1971c2;
+    color: inherit;
     font-size: 14px;
     font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
-
-    @at-root .body--dark & {
-      color: #74c0fc;
-    }
   }
 
   .search-results-result-meta {

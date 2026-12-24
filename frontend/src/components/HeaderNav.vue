@@ -62,17 +62,6 @@
             <w-tooltip>{{ t('common.header.create') }}</w-tooltip>
             <new-menu offer-live-note />
           </w-btn>
-          <!-- -> Shown to everyone: Tags and the Glossary are for readers, and the menu holds back its
-                  File Manager row by itself; see `HeaderLibraryMenu` -->
-          <w-btn
-            class="header-icon-btn"
-            flat
-            dense
-            icon="tabler:books"
-            :aria-label="t(`common.header.library`)">
-            <w-tooltip>{{ t('common.header.library') }}</w-tooltip>
-            <header-library-menu />
-          </w-btn>
           <w-btn
             class="header-icon-btn"
             flat
@@ -165,7 +154,6 @@ import { useUserStore } from '@/stores/user'
 import AccountMenu from '@/components/AccountMenu.vue'
 import NewMenu from '@/components/PageNewMenu.vue'
 import HeaderActionsMenu from '@/components/HeaderActionsMenu.vue'
-import HeaderLibraryMenu from '@/components/HeaderLibraryMenu.vue'
 import HeaderSearch from '@/components/HeaderSearch.vue'
 
 /**
