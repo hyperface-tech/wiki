@@ -620,3 +620,75 @@ body.body--dark:not(.body--header-light) {
     }
   }
 }
+
+// ------------------------------------------------------------------
+// BUTTONS -- one flat look everywhere, as on the page view
+// ------------------------------------------------------------------
+//
+// WBtn ships Material's: capitals, a raised shadow, a pressed-in "push" ledge, a glossy overlay and
+// 3px corners. The flat pages restyled those away one screen at a time; this states it once. Unlayered,
+// with `!important` where the component sets the property inline or in its own scoped sheet.
+// `round` buttons keep their size and shape: their box is em-based and sized from the font.
+
+.w-btn {
+  text-transform: none !important;
+  letter-spacing: 0;
+  font-weight: 500;
+  box-shadow: none !important;
+  text-shadow: none !important;
+
+  // -> The ledge and the gloss
+  &.w-push::before {
+    display: none;
+  }
+
+  &.w-push:active {
+    transform: none;
+  }
+
+  &.w-glossy {
+    background-image: none !important;
+  }
+
+  &:not(.rounded-full):not(.corner-btn) {
+    font-size: 13px;
+  }
+
+  &.rounded-\[3px\],
+  &.rounded-\[7px\] {
+    border-radius: 6px !important;
+  }
+
+  // -> The pressed state: a step darker, not a drop
+  &:active {
+    filter: brightness(0.95);
+  }
+
+  // -> An outlined button: a hairline like the fields', the label in the text colour
+  &.border {
+    border-color: #dee2e6;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+  }
+}
+
+.w-btn-group {
+  box-shadow: none !important;
+  gap: 8px;
+
+  .w-btn {
+    border-radius: 6px !important;
+  }
+}
+
+// -> Segmented controls: the raised ledge off here too
+.w-btn-toggle {
+  box-shadow: none !important;
+
+  .w-push::before,
+  .w-btn-toggle__segment::before {
+    display: none;
+  }
+}
