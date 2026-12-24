@@ -108,7 +108,7 @@
       class="glossary-sidebar"
       :class="{ 'glossary-sidebar--full': !isWide }"
       :model-value="isWide || state.listOpen"
-      :width="320"
+      :width="isRoomy ? 320 : 240"
       :overlay-below="0">
       <div class="glossary-sidebar-inner">
         <div class="glossary-sidebar-tools">
@@ -773,7 +773,9 @@ const state = reactive({
 
 // COMPUTED
 
-const isWide = useMinWidth(900)
+// -> The list stays beside the term down to a phone's width; only there do they take turns
+const isWide = useMinWidth(600)
+const isRoomy = useMinWidth(900)
 
 const groupingOptions = computed(() => [
   { value: 'az', label: t('glossary.groupAz') },
