@@ -931,3 +931,15 @@ body.body--dark:not(.body--header-light) {
     }
   }
 }
+
+// -> Typed in a comment box it is part of the text being edited: inline so it wraps, and no padding that
+//    would push the caret off the characters
+.comment-rich-input .comment-mention {
+  display: inline;
+  padding: 0;
+  box-shadow: 0 0 0 2px #e7f5ff;
+
+  @at-root .body--dark & {
+    box-shadow: 0 0 0 2px rgb(77 171 247 / 0.16);
+  }
+}
