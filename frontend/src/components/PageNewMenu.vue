@@ -199,9 +199,12 @@ const offeredEditors = computed(() => {
   if (notesOnly.value) {
     return []
   }
-  return props.only.length > 0
-    ? siteStore.activeEditors.filter((editor) => props.only.includes(editor))
-    : siteStore.activeEditors
+  const editors = siteStore.activeEditors
+  // -> Markdown and Visual are two views of one source: offer the one, and the page can switch inside
+  const offered = editors.includes('visual')
+    ? editors.filter((editor) => editor !== 'markdown')
+    : editors
+  return props.only.length > 0 ? offered.filter((editor) => props.only.includes(editor)) : offered
 })
 
 /**

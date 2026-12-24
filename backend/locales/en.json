@@ -2705,7 +2705,7 @@
   "common.createPage.markdown": "New Markdown Page",
   "common.createPage.redirect": "New Redirection",
   "common.createPage.uploadAsset": "Upload Media Asset",
-  "common.createPage.visual": "New Visual Page",
+  "common.createPage.visual": "New Page",
   "common.datetime": "{date} at {time}",
   "common.duration.days": "Day(s)",
   "common.duration.every": "Every",
