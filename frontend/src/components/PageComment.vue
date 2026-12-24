@@ -871,15 +871,6 @@ watch(
   a {
     color: $primary;
   }
-
-  .comment-mention {
-    font-weight: 600;
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
 }
 
 /*

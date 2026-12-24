@@ -206,7 +206,7 @@
             :label="t(`common.newpage.goback`)"
             @click="goBack" />
           <!-- -> What is under this path, when the site lists it and there is anything to list -->
-          <page-folder-children v-if="siteStore.features.listFolderChildren" />
+          <page-folder-children />
         </div>
         <!--
           A redirection, which is a page with nowhere to read: it takes the reader on rather than
@@ -1497,6 +1497,9 @@ const blogHref = computed(
 )
 
 /** The chevron between two crumbs points down the trail, which right to left is to the left. */
+/** Crumbs shown before the middle of a long path folds into an ellipsis, the home crumb included. */
+const MAX_CRUMBS = 5
+
 const crumbSeparator = computed(() =>
   siteStore.localeDir(commonStore.locale) === 'rtl' ? 'la:angle-left' : 'la:angle-right'
 )
@@ -1505,24 +1508,43 @@ const crumbSeparator = computed(() =>
  * The trail the breadcrumb bar draws, root first. The Home crumb is prepended here rather than
  * written into the markup, so the bar takes a single flat list.
  */
-const breadcrumbs = computed(() => [
-  // -> The home of the page's own locale, as every crumb after it is: a bare `/` is the primary's
-  {
-    key: 'home',
-    icon: 'la:home',
-    to: `${siteStore.localeUrlPrefix(pageStore.locale)}/`,
-    ariaLabel: 'Home',
-    tooltip: 'Home'
-  },
-  // -> The last crumb is this page, named by its title as Docmost's bar names it rather than by its path
-  ...pageStore.breadcrumbs.map((brd, i, all) => ({
-    key: brd.id,
-    icon: brd.icon,
-    label: i === all.length - 1 && pageStore.title ? pageStore.title : brd.title,
-    ariaLabel: brd.title,
-    to: brd.path
-  }))
-])
+const breadcrumbs = computed(() => {
+  const trail = [
+    // -> The home of the page's own locale, as every crumb after it is: a bare `/` is the primary's
+    {
+      key: 'home',
+      icon: 'la:home',
+      to: `${siteStore.localeUrlPrefix(pageStore.locale)}/`,
+      ariaLabel: 'Home',
+      tooltip: 'Home'
+    },
+    // -> The last crumb is this page, named by its title as Docmost's bar names it rather than by its path
+    ...pageStore.breadcrumbs.map((brd, i, all) => ({
+      key: brd.id,
+      icon: brd.icon,
+      label: i === all.length - 1 && pageStore.title ? pageStore.title : brd.title,
+      ariaLabel: brd.title,
+      to: brd.path
+    }))
+  ]
+  if (trail.length <= MAX_CRUMBS) {
+    return trail
+  }
+  // -> A deep path keeps its root and the last two crumbs; the middle folds into one "…", which leads to
+  //    the deepest folder it hides and names the rest in its tooltip
+  const hidden = trail.slice(1, trail.length - 2)
+  return [
+    trail[0],
+    {
+      key: 'more',
+      label: '…',
+      ariaLabel: hidden.map((crumb) => crumb.label).join(' / '),
+      tooltip: hidden.map((crumb) => crumb.label).join(' / '),
+      to: hidden.at(-1).to
+    },
+    ...trail.slice(-2)
+  ]
+})
 
 // WATCHERS
 

@@ -1365,7 +1365,8 @@ $comments-panel-width: 380px;
   @at-root .body--light & {
     background-color: #fff !important;
   }
+  // -> Dark: no fill of its own, so the crumb bar and the page show through as they do when reading
   @at-root .body--dark & {
-    background-color: #262624 !important;
+    background-color: transparent !important;
   }
 }

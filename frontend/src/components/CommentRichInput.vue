@@ -449,6 +449,29 @@ const placeholderPlugin = new Plugin({
   }
 })
 
+// -> An `@handle` is drawn as a chip while it is being typed, as it will be once posted; not in code
+const mentionPlugin = new Plugin({
+  props: {
+    decorations: (state) => {
+      const marks = []
+      state.doc.descendants((node, pos, parent) => {
+        if (
+          !node.isText ||
+          parent.type.spec.code ||
+          node.marks.some((mark) => mark.type === code)
+        ) {
+          return
+        }
+        for (const match of node.text.matchAll(/(?<![\w@/])@[A-Za-z0-9_-]{1,32}/g)) {
+          const from = pos + match.index
+          marks.push(Decoration.inline(from, from + match[0].length, { class: 'comment-mention' }))
+        }
+      })
+      return marks.length > 0 ? DecorationSet.create(state.doc, marks) : null
+    }
+  }
+})
+
 const mountEl = ref(null)
 const linkUrlEl = ref(null)
 const state = reactive({
@@ -527,7 +550,8 @@ function createState(markdown) {
       }),
       keymap(baseKeymap),
       history(),
-      placeholderPlugin
+      placeholderPlugin,
+      mentionPlugin
     ]
   })
 }
@@ -610,6 +634,14 @@ defineExpose({
     const before = $from.parent.textBetween(0, $from.parentOffset, null, '￼')
     const match = /(?:^|[^\w@/])@([A-Za-z0-9_-]{0,32})$/.exec(before)
     return match ? { query: match[1], start: $from.pos - match[1].length - 1 } : null
+  },
+  /** Where the caret is on screen, for a popup to sit beside it, or null. */
+  caretRect() {
+    if (!view) {
+      return null
+    }
+    const { left, top, bottom } = view.coordsAtPos(view.state.selection.from)
+    return { left, top, bottom }
   },
   /** Puts text in place of everything from `start` to the caret. */
   replaceToCaret(start, text) {

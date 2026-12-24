@@ -1,3 +1,4 @@
+import { useUserStore } from '@/stores/user'
 import MarkdownIt from 'markdown-it'
 
 /**
@@ -223,7 +224,8 @@ function replaceMentions(text, targets) {
     if (!target) {
       return written
     }
-    return `<a class="comment-mention" href="/_user/${target.id}" title="${htmlEscape(target.name)}">@${htmlEscape(target.handle)}</a>`
+    const mine = useUserStore().id === target.id ? ' is-me' : ''
+    return `<a class="comment-mention${mine}" href="/_user/${target.id}" title="${htmlEscape(target.name)}">@${htmlEscape(target.handle)}</a>`
   })
 }
 

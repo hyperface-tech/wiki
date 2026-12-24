@@ -23,7 +23,27 @@
       :width="sidebarWidth"
       :overlay-below="SIDEBAR_OVERLAY_BELOW"
       :side="sidebarSide === `right` ? `right` : `left`">
-      <div v-if="isSidebarMini" class="sidebar-mini flex flex-col items-stretch">
+      <div v-if="isSidebarRail" class="sidebar-rail">
+        <button
+          type="button"
+          class="sidebar-toggle-btn sidebar-toggle-btn--rail"
+          :aria-label="t(`common.sidebar.show`)"
+          @click="toggleCollapsed">
+          <w-icon
+            :name="
+              sidebarSide === `right`
+                ? `tabler:layout-sidebar-right-expand`
+                : `tabler:layout-sidebar-left-expand`
+            "
+            size="18px" />
+          <w-tooltip
+            :anchor="sidebarSide === `right` ? `center left` : `center right`"
+            :self="sidebarSide === `right` ? `center right` : `center left`">
+            {{ t('common.sidebar.show') }}
+          </w-tooltip>
+        </button>
+      </div>
+      <div v-else-if="isSidebarMini" class="sidebar-mini flex flex-col items-stretch">
         <w-btn
           v-if="siteStore.locales.showMenu"
           class="py-4"
@@ -62,6 +82,22 @@
           :aria-valuemax="SIDEBAR_WIDTH_MAX"
           @pointerdown="startResize"
           @dblclick="resetWidth" />
+        <button
+          v-if="isWideViewport"
+          type="button"
+          class="sidebar-toggle-btn"
+          :class="{ 'is-right': sidebarSide === `right` }"
+          :aria-label="t(`common.sidebar.hide`)"
+          @click="toggleCollapsed">
+          <w-icon
+            :name="
+              sidebarSide === `right`
+                ? `tabler:layout-sidebar-right-collapse`
+                : `tabler:layout-sidebar-left-collapse`
+            "
+            size="18px" />
+          <w-tooltip>{{ t('common.sidebar.hide') }}</w-tooltip>
+        </button>
       </template>
     </w-drawer>
     <!--
@@ -213,6 +249,17 @@ exposeChromeHeight(() => siteHeader.value?.$el)
  */
 const isNarrowSidebarOpen = ref(false)
 
+/** Whether the reader has put the sidebar away on a wide viewport; kept in the browser. */
+function storedCollapsed() {
+  try {
+    return localStorage.getItem('sidebarCollapsed') === '1'
+  } catch {
+    return false
+  }
+}
+
+const isSidebarCollapsed = ref(storedCollapsed())
+
 // COMPUTED
 
 /**
@@ -276,6 +323,9 @@ const showSidebarBtn = computed(() => {
   return isSidebarAvailable.value && !isWideViewport.value && !isNarrowSidebarOpen.value
 })
 
+/** Put away on a wide viewport: the drawer shrinks to a rail holding only the way back. */
+const isSidebarRail = computed(() => isWideViewport.value && isSidebarCollapsed.value)
+
 const isSidebarMini = computed(() => {
   return ['hide', 'hideExact'].includes(pageStore.navigationMode) || !pageStore.navigationId
 })
@@ -283,6 +333,7 @@ const isSidebarMini = computed(() => {
 /** Sidebar widths, in px: the full nav, and the icon rail it collapses to. */
 const SIDEBAR_WIDTH = 280
 const SIDEBAR_WIDTH_MINI = 56
+const SIDEBAR_WIDTH_RAIL = 44
 const SIDEBAR_WIDTH_MIN = 220
 const SIDEBAR_WIDTH_MAX = 480
 
@@ -302,7 +353,11 @@ const sidebarFullWidth = ref(storedSidebarWidth())
 const isResizing = ref(false)
 
 const sidebarWidth = computed(() =>
-  isSidebarMini.value ? SIDEBAR_WIDTH_MINI : sidebarFullWidth.value
+  isSidebarRail.value
+    ? SIDEBAR_WIDTH_RAIL
+    : isSidebarMini.value
+      ? SIDEBAR_WIDTH_MINI
+      : sidebarFullWidth.value
 )
 
 function saveSidebarWidth() {
@@ -380,6 +435,15 @@ watch(
 
 // METHODS
 
+function toggleCollapsed() {
+  isSidebarCollapsed.value = !isSidebarCollapsed.value
+  try {
+    localStorage.setItem('sidebarCollapsed', isSidebarCollapsed.value ? '1' : '0')
+  } catch {
+    // -> Not remembered, still toggled
+  }
+}
+
 function openSidebar() {
   isNarrowSidebarOpen.value = true
 }
@@ -389,6 +453,48 @@ function openSidebar() {
 // -> The drag handle on the sidebar's inner edge: a thin strip that shows a blue line on hover
 .w-drawer.bg-sidebar:not(.w-drawer--overlay) {
   position: relative;
+}
+
+.sidebar-toggle-btn {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #868e96;
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease-standard),
+    color 0.15s var(--ease-standard);
+
+  &.is-right {
+    right: auto;
+    left: 8px;
+  }
+
+  &:hover {
+    background-color: rgb(128 128 128 / 0.16);
+    color: inherit;
+  }
+
+  // -> In the rail: in flow at the top, centred in its column
+  &--rail {
+    position: static;
+    margin: 8px auto 0;
+  }
+}
+
+.sidebar-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .sidebar-resize-handle {

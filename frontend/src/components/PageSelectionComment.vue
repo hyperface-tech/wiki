@@ -336,12 +336,12 @@ onBeforeUnmount(() => {
   }
 
   @at-root .body--dark & {
-    border-color: rgba(255, 255, 255, 0.12);
-    background-color: $dark-2;
+    border-color: #4a4a46;
+    background-color: #2b2b29;
 
     &::after {
-      border-color: rgba(255, 255, 255, 0.12);
-      background-color: $dark-2;
+      border-color: #4a4a46;
+      background-color: #2b2b29;
     }
   }
 }
@@ -420,8 +420,8 @@ onBeforeUnmount(() => {
   font-size: 14px;
 
   @at-root .body--dark & {
-    border-color: rgba(255, 255, 255, 0.1);
-    background-color: $dark-2;
+    border-color: #4a4a46;
+    background-color: #2b2b29;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
     color: rgba(255, 255, 255, 0.87);
   }

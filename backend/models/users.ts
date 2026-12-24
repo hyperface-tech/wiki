@@ -705,6 +705,8 @@ class Users {
       .values({
         email: email.toLowerCase(),
         name,
+        // -> Mentionable from the first day; the person can change or clear it in their profile
+        handle: await this.generateHandle(email),
         auth: password
           ? {
               [localStrategyId]: {
@@ -786,6 +788,31 @@ class Users {
       }
       throw err
     }
+  }
+
+  /**
+   * A free mention handle for a new account, from the part of its address before the `@`: letters,
+   * digits, hyphens and underscores only, at least 3 characters, and a number added while it is taken.
+   */
+  async generateHandle(email: string): Promise<string> {
+    const stem = email
+      .split('@')[0]
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '')
+      .slice(0, 24)
+    const base = stem.length >= 3 ? stem : `user${stem}`
+    for (let n = 1; n < 1000; n++) {
+      const candidate = n === 1 ? base : `${base}-${n}`
+      const [taken] = await WIKI.db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(sql`lower(${usersTable.handle}) = ${candidate}`)
+        .limit(1)
+      if (!taken) {
+        return candidate
+      }
+    }
+    return `${base}-${Date.now()}`.slice(0, 32)
   }
 
   /**
