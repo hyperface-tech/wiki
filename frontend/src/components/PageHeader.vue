@@ -289,6 +289,7 @@
         move it, print or export it, delete it -- with what the page is at the foot.
       -->
       <template v-if="bar && !editorStore.isActive">
+        <page-viewers />
         <slot name="views" />
         <w-btn
           class="page-bar-btn"
@@ -450,6 +451,7 @@ import { useSiteStore } from '@/stores/site'
 import { useUserStore } from '@/stores/user'
 
 import CollabPresence from '@/components/CollabPresence.vue'
+import PageViewers from '@/components/PageViewers.vue'
 import IconPickerDialog from '@/components/IconPickerDialog.vue'
 import { apiErrorMessage } from '@/helpers/apiError'
 import { pageIconColorClass, pageIconColorValue } from '@/helpers/pageIconColors'

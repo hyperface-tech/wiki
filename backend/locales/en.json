@@ -2952,6 +2952,7 @@
   "common.page.unwatch": "Stop Watching",
   "common.page.unwatchFailed": "Could not stop watching this page.",
   "common.page.versionId": "Version ID {id}",
+  "common.page.viewers": "Reading this page now",
   "common.page.viewingSource": "Viewing source of page {path}",
   "common.page.viewingSourceVersion": "Viewing source as of {date} of page {path}",
   "common.page.watch": "Watch Page",

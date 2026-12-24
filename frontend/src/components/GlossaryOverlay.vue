@@ -1964,4 +1964,129 @@ $glossary-hdr-wrap-max: 899.98px;
     }
   }
 }
+
+/* Flat, as the rest of the app: the header is the page surface with a hairline, the filter a plain field, the buttons quiet, the panes the page colour */
+.glossary {
+  @at-root .body--light & {
+    background-color: #fff;
+  }
+  @at-root .body--dark & {
+    background-color: #262624;
+  }
+
+  > .card-header .w-toolbar {
+    background: none !important;
+    color: inherit !important;
+  }
+
+  .glossary-search {
+    border: 1px solid #dee2e6;
+    background-color: #fff;
+    color: #212529;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+      background-color: #262624;
+      color: rgb(255 255 255 / 0.85);
+    }
+
+    &.is-focused {
+      border-color: #339af0;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25);
+      background-color: #fff;
+      color: #212529;
+
+      @at-root .body--dark & {
+        background-color: #262624;
+        color: #fff;
+      }
+    }
+  }
+
+  // -> The help icon and the header buttons, readable in both themes
+  > .card-header .w-btn {
+    color: inherit !important;
+    box-shadow: none !important;
+    text-transform: none;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  > .card-header .w-btn-group,
+  > .card-header .w-btn-group * {
+    box-shadow: none !important;
+  }
+
+  > .card-header .w-btn-group {
+    gap: 8px;
+  }
+
+  > .card-header .w-btn-group .w-btn {
+    min-height: 32px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    background: none !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+
+    &:first-child:not(:last-child) {
+      border-color: #1c7ed6;
+      background-color: #1c7ed6 !important;
+      color: #fff !important;
+    }
+  }
+
+  // -> Panes on the page colour, the list set apart by a hairline
+  .glossary-sidebar,
+  .glossary-sidebar-inner {
+    box-shadow: none !important;
+
+    @at-root .body--light & {
+      background-color: #f8f9fa !important;
+      border-color: #e9ecef !important;
+    }
+    @at-root .body--dark & {
+      background-color: #2b2b29 !important;
+      border-color: #3a3a37 !important;
+    }
+  }
+
+  .w-page-container {
+    @at-root .body--light & {
+      background-color: #fff !important;
+    }
+    @at-root .body--dark & {
+      background-color: #262624 !important;
+    }
+  }
+
+  .glossary-grouping {
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    box-shadow: none !important;
+    overflow: hidden;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+    }
+
+    .w-btn-toggle__segment {
+      background: none !important;
+      box-shadow: none !important;
+      color: inherit !important;
+
+      &[aria-checked='true'] {
+        background-color: #e7f5ff !important;
+        color: #1971c2 !important;
+
+        @at-root .body--dark & {
+          background-color: rgb(77 171 247 / 0.16) !important;
+          color: #74c0fc !important;
+        }
+      }
+    }
+  }
+}
 </style>

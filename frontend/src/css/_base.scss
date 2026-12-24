@@ -430,33 +430,10 @@ body.body--dark:not(.body--header-light) {
   --q-header: #262624;
 }
 
-// ------------------------------------------------------------------
-// DIALOG PANELS -- flat, as the pages behind them
-// ------------------------------------------------------------------
 
-.w-dialog-panel:not(.w-dark-surface) {
-  border-radius: 10px;
-  border: 1px solid #dee2e6;
-
-  @at-root .body--dark & {
-    border-color: #4a4a46;
-  }
-
-  > .w-card {
-    box-shadow: none !important;
-
-    @at-root .body--light & {
-      background-color: #fff !important;
-    }
-    @at-root .body--dark & {
-      background-color: #262624 !important;
-    }
-  }
-
-  .card-header {
-    border-radius: 10px 10px 0 0;
-  }
-
+// The controls of a flat form: action row, icon tiles, fields, segmented controls, switches. Shared by
+// dialogs and by the full-screen editors that are forms (`.editor-feedback`).
+@mixin flat-form-controls {
   // -> The action row closes the card with a hairline
   .w-card-actions {
     border-top: 1px solid #e9ecef;
@@ -553,5 +530,93 @@ body.body--dark:not(.body--header-light) {
   .w-toggle * {
     box-shadow: none !important;
     background-image: none !important;
+  }
+}
+
+// ------------------------------------------------------------------
+// DIALOG PANELS -- flat, as the pages behind them
+// ------------------------------------------------------------------
+
+.w-dialog-panel:not(.w-dark-surface) {
+  border-radius: 10px;
+  border: 1px solid #dee2e6;
+
+  @at-root .body--dark & {
+    border-color: #4a4a46;
+  }
+
+  > .w-card {
+    box-shadow: none !important;
+
+    @at-root .body--light & {
+      background-color: #fff !important;
+    }
+    @at-root .body--dark & {
+      background-color: #262624 !important;
+    }
+  }
+
+  .card-header {
+    border-radius: 10px 10px 0 0;
+  }
+
+  @include flat-form-controls;
+}
+
+// ------------------------------------------------------------------
+// FULL-SCREEN FORMS (the feedback board editor) -- flat
+// ------------------------------------------------------------------
+
+.editor-feedback {
+  @at-root .body--light & {
+    background-color: #fff !important;
+  }
+  @at-root .body--dark & {
+    background-color: #262624 !important;
+  }
+
+  @include flat-form-controls;
+
+  // -> Section cards: a hairline box, a plain heading over a rule
+  .w-card {
+    border-radius: 10px;
+    box-shadow: none !important;
+    background: none !important;
+    border: 1px solid #dee2e6;
+
+    @at-root .body--dark & {
+      border-color: #3a3a37;
+    }
+  }
+
+  .w-section-header {
+    margin: 0;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e9ecef;
+    background: none !important;
+    color: inherit !important;
+    font-size: 15px;
+    font-weight: 600;
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+    }
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  // -> The notice: a quiet blue wash, not a shouting banner
+  .editor-feedback-note {
+    border-radius: 8px;
+    background-color: #e7f5ff !important;
+    color: #1971c2 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(77 171 247 / 0.14) !important;
+      color: #74c0fc !important;
+    }
   }
 }

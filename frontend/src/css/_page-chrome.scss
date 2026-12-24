@@ -1357,3 +1357,15 @@ $comments-panel-width: 380px;
 .page-comment-menu.page-bar-menu {
   font-size: 13px;
 }
+
+// The editor's header on the page's own surface: no tint rising from the corner, a plain rule below
+.page-header.is-editing {
+  background-image: none !important;
+
+  @at-root .body--light & {
+    background-color: #fff !important;
+  }
+  @at-root .body--dark & {
+    background-color: #262624 !important;
+  }
+}
