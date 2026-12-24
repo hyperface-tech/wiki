@@ -692,3 +692,43 @@ body.body--dark:not(.body--header-light) {
     display: none;
   }
 }
+
+// ------------------------------------------------------------------
+// SWITCHES -- flat everywhere: a grey track that turns blue, a plain white knob
+// ------------------------------------------------------------------
+//
+// WToggle draws a recessed channel with a status-coloured pin and a tick or cross on it. Here that is
+// one flat switch: no glow, no marks, and the state read from the track colour and where the knob sits.
+
+.w-toggle {
+  .w-toggle__glow-clip,
+  .w-toggle__mark,
+  .w-toggle__mark-shadow {
+    display: none !important;
+  }
+
+  .w-toggle__track {
+    box-shadow: none !important;
+    background: #ced4da !important;
+    transition: background-color 0.15s var(--ease-standard);
+
+    @at-root .body--dark &,
+    .w-dark-surface & {
+      background: rgb(255 255 255 / 0.2) !important;
+    }
+  }
+
+  &[aria-checked='true'] .w-toggle__track {
+    background: #1c7ed6 !important;
+  }
+
+  .w-toggle__knob {
+    background: #fff !important;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25) !important;
+  }
+
+  &[aria-disabled='true'] .w-toggle__track,
+  &:disabled .w-toggle__track {
+    opacity: 0.5;
+  }
+}
