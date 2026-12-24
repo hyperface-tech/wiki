@@ -2969,4 +2969,105 @@ $glossary-hdr-wrap-max: 899.98px;
   box-shadow: none !important;
   outline: none !important;
 }
+
+// -> The rest of the dialog, flat: captions as the field labels, a hairline page picker, quiet switches
+.glossary-dialog .w-dialog-panel {
+  // -> The title row stays put, a hairline under it
+  .glossary-panel--form > div:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    margin: -24px -24px 16px;
+    padding: 16px 24px;
+    border-bottom: 1px solid #e9ecef;
+    background-color: #fff;
+
+    @at-root .body--dark & {
+      border-bottom-color: #3a3a37;
+      background-color: #262624;
+    }
+  }
+
+  .text-subtitle2 {
+    color: #495057;
+    font-size: 13px;
+    font-weight: 500;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.75);
+    }
+  }
+
+  .text-caption {
+    color: #868e96 !important;
+    font-size: 12px;
+  }
+
+  .glossary-doc-picker {
+    min-height: 36px;
+    padding: 0 8px 0 12px;
+    border: 1px solid #dee2e6 !important;
+    border-radius: 6px;
+    background-color: #fff !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46 !important;
+      background-color: #2b2b29 !important;
+    }
+
+    .font-robotomono {
+      font-family: inherit;
+      font-size: 14px;
+    }
+  }
+
+  .glossary-reference-row {
+    gap: 8px;
+  }
+
+  .glossary-toggle {
+    border-radius: 6px;
+    overflow: hidden;
+
+    .w-btn,
+    .w-btn-toggle__segment {
+      min-height: 28px;
+      padding: 0 12px !important;
+      font-size: 13px;
+    }
+  }
+
+  .glossary-flags {
+    border: 0 !important;
+    border-top: 1px solid #e9ecef !important;
+    border-radius: 0;
+    margin-top: 8px;
+
+    @at-root .body--dark & {
+      border-top-color: #3a3a37 !important;
+    }
+
+    .w-item {
+      padding: 12px 0;
+    }
+
+    .w-item + .w-item {
+      border-top: 1px solid #f1f3f5;
+
+      @at-root .body--dark & {
+        border-top-color: #323230;
+      }
+    }
+
+    .w-item-label {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .w-item-label--caption {
+      font-size: 12px;
+      font-weight: 400;
+    }
+  }
+}
 </style>
