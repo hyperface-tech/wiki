@@ -2603,4 +2603,59 @@ $glossary-hdr-wrap-max: 899.98px;
     }
   }
 }
+
+// -> Inline editing: every control reads as the text it edits, and shows its box only on hover or focus
+.glossary .glossary-panel--form.is-inline {
+  .w-field,
+  .glossary-doc-picker {
+    border-color: transparent !important;
+    border-radius: 6px;
+    background: none !important;
+    box-shadow: none !important;
+    transition:
+      border-color 0.15s var(--ease-standard),
+      box-shadow 0.15s var(--ease-standard);
+
+    &:hover {
+      border-color: #dee2e6 !important;
+
+      @at-root .body--dark & {
+        border-color: #4a4a46 !important;
+      }
+    }
+
+    &:focus-within {
+      border-color: #339af0 !important;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25) !important;
+    }
+  }
+
+  // -> Section captions as the read view draws them: small, bold, grey
+  .text-subtitle2 {
+    color: #868e96;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .glossary-form-col:first-child > div:nth-child(2) input {
+    font-size: 16px;
+    color: #868e96;
+  }
+
+  // -> The details start under a hairline, as the read view's do
+  .glossary-form-col:first-child > div:nth-child(4) {
+    margin-top: 12px;
+    padding-top: 20px;
+    border-top: 1px solid #e9ecef;
+
+    @at-root .body--dark & {
+      border-top-color: #3a3a37;
+    }
+  }
+
+  .glossary-flags {
+    border: 0 !important;
+    background: none !important;
+  }
+}
 </style>
