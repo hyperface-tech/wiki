@@ -4070,6 +4070,7 @@
   "glossary.form.write": "Write",
   "glossary.groupAz": "A–Z",
   "glossary.groupCategory": "Category",
+  "glossary.groupLatest": "Latest",
   "glossary.grouping": "Group terms by",
   "glossary.lastEdited": "Last edited by {name} on {date}",
   "glossary.lastEditedNoAuthor": "Last edited on {date}",
