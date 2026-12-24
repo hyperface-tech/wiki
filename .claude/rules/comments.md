@@ -83,8 +83,9 @@ delete anybody's. The two are not interchangeable and neither implies the other.
   with `rel="nofollow ugc noopener"`. Rendering at display rather than at write is also what lets a
   mention re-resolve instead of freezing whatever a handle pointed at on the day it was written.
 - **A mention is `@handle`**, and `users.handle` is a column with a unique index on `lower(handle)` —
-  `@ana` means one person or it means nothing. It is null until somebody picks one, and a user without
-  one is simply not mentionable; nothing is derived from a display name on anybody's behalf. It is
+  `@ana` means one person or it means nothing. An account gets one when it is created, from the
+  part of its email before the `@` (`users.generateHandle`, and the `user-handles` migration for the
+  accounts that already existed); it may be cleared, and a user with none is simply not mentionable. It is
   edited under **Profile → Info**, gated on `allowProfileEditing` like the name, since a provider
   can fill it on every login: the Discord username or the GitHub login (`mapHandle`), an
   OIDC claim (`handleClaim`), or an LDAP or SAML attribute (`mappingHandle`) — each off unless an

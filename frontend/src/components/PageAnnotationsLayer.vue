@@ -699,8 +699,8 @@ defineExpose({ reload: load, marginMode })
     box-shadow 0.2s var(--ease-standard);
 
   @at-root .body--dark & {
-    border-color: rgba(255, 255, 255, 0.08);
-    background-color: $dark-2;
+    border-color: #3a3a37;
+    background-color: #2b2b29;
     color: rgba(255, 255, 255, 0.87);
   }
 
