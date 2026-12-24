@@ -162,7 +162,57 @@
     <w-page-container v-show="isWide || !state.listOpen">
       <w-page class="glossary-main">
         <!-- EMPTY -->
-        <div v-if="state.mode === `empty`" class="glossary-empty">
+        <div v-if="state.mode === `empty` && latestTerms.length > 0" class="glossary-latest">
+          <div class="glossary-latest-head">
+            <h2 class="glossary-latest-title">{{ t('glossary.latestTerms') }}</h2>
+            <w-btn
+              v-if="canManage && !state.forbidden"
+              class="glossary-empty-cta"
+              flat
+              no-caps
+              icon="la:plus"
+              :label="t(`glossary.newTerm`)"
+              @click="newTerm" />
+          </div>
+          <ul class="glossary-latest-list">
+            <li v-for="term of latestOnPage" :key="term.id">
+              <button type="button" class="glossary-latest-row" @click="selectTerm(term.id)">
+                <span class="glossary-latest-name">{{ term.term }}</span>
+                <span v-if="term.expansion" class="glossary-latest-expansion truncate">
+                  {{ term.expansion }}
+                </span>
+                <span v-if="term.category" class="glossary-latest-category">
+                  {{ term.category }}
+                </span>
+                <span class="glossary-latest-date">
+                  {{ userStore.formatDateTime(t, term.createdAt) }}
+                </span>
+              </button>
+            </li>
+          </ul>
+          <div v-if="latestPageCount > 1" class="glossary-latest-pager">
+            <w-btn
+              class="glossary-icon-btn"
+              flat
+              dense
+              icon="la:angle-left"
+              :disable="state.latestPage < 1"
+              :aria-label="t(`glossary.previousPage`)"
+              @click="state.latestPage--" />
+            <span class="glossary-latest-pages">
+              {{ state.latestPage + 1 }} / {{ latestPageCount }}
+            </span>
+            <w-btn
+              class="glossary-icon-btn"
+              flat
+              dense
+              icon="la:angle-right"
+              :disable="state.latestPage >= latestPageCount - 1"
+              :aria-label="t(`glossary.nextPage`)"
+              @click="state.latestPage++" />
+          </div>
+        </div>
+        <div v-else-if="state.mode === `empty`" class="glossary-empty">
           <w-icon name="img:/_assets/icons/ultraviolet-parchment.svg" size="64px" />
           <div class="text-body1 text-grey-7 mt-4">
             {{ canManage ? t('glossary.pickTermManage') : t('glossary.pickTerm') }}
@@ -672,6 +722,8 @@ const state = reactive({
   forbidden: false,
   loadFailed: false,
   filter: '',
+  /** The page of the latest terms the empty state shows, from 0. */
+  latestPage: 0,
   /** Whether the filter in the header has focus, which turns it to ink-on-white as the File Manager's does. */
   filterIsFocused: false,
   grouping: storedGrouping(),
@@ -732,6 +784,22 @@ const filteredTerms = computed(() => {
       nameKey(term.term).includes(query) ||
       term.aliases.some((alias) => nameKey(alias).includes(query))
   )
+})
+
+const LATEST_PAGE_SIZE = 8
+
+// -> The empty state lists the newest terms first, a page at a time
+const latestTerms = computed(() =>
+  [...state.terms].sort((a, b) =>
+    a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0
+  )
+)
+const latestPageCount = computed(() =>
+  Math.max(1, Math.ceil(latestTerms.value.length / LATEST_PAGE_SIZE))
+)
+const latestOnPage = computed(() => {
+  const start = Math.min(state.latestPage, latestPageCount.value - 1) * LATEST_PAGE_SIZE
+  return latestTerms.value.slice(start, start + LATEST_PAGE_SIZE)
 })
 
 const isListEmpty = computed(() => filteredTerms.value.length < 1)
@@ -2277,6 +2345,118 @@ $glossary-hdr-wrap-max: 899.98px;
     &:hover {
       background-color: #1971c2 !important;
     }
+  }
+}
+
+.glossary {
+  .glossary-latest {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding-top: 36px;
+  }
+
+  .glossary-latest-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .glossary-latest-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .glossary-latest-head .glossary-empty-cta {
+    margin-top: 0;
+  }
+
+  .glossary-latest-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    overflow: hidden;
+
+    @at-root .body--dark & {
+      border-color: #3a3a37;
+    }
+
+    li + li {
+      border-top: 1px solid #f1f3f5;
+
+      @at-root .body--dark & {
+        border-top-color: #323230;
+      }
+    }
+  }
+
+  .glossary-latest-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 16px;
+    background: none;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color 0.15s var(--ease-standard);
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.08);
+    }
+  }
+
+  .glossary-latest-name {
+    flex: none;
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+
+  .glossary-latest-expansion {
+    flex: 1;
+    min-width: 0;
+    color: #868e96;
+    font-size: 13.5px;
+  }
+
+  .glossary-latest-category {
+    flex: none;
+    margin-left: auto;
+    padding: 1px 8px;
+    border-radius: 6px;
+    background-color: #f1f3f5;
+    color: #495057;
+    font-size: 12px;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1);
+      color: rgb(255 255 255 / 0.85);
+    }
+  }
+
+  .glossary-latest-date {
+    flex: none;
+    color: #868e96;
+    font-size: 12px;
+  }
+
+  .glossary-latest-pager {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .glossary-latest-pages {
+    color: #868e96;
+    font-size: 13px;
   }
 }
 </style>

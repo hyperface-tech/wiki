@@ -57,6 +57,7 @@ export interface GlossaryTermSummary {
   category: string | null
   caseSensitive: boolean
   autoLink: boolean
+  createdAt: string
 }
 
 /** A term in full, as the main panel shows it and the form edits it. */
@@ -75,7 +76,6 @@ export interface GlossaryTerm extends GlossaryTermSummary {
     label: string | null
   } | null
   author: { id: string; name: string } | null
-  createdAt: string
   /** At millisecond precision — what a save hands back as `expectedUpdatedAt`. */
   updatedAt: string
 }
@@ -210,7 +210,7 @@ class Glossary {
 
   /** Every term of a locale, A–Z, as the sidebar lists them. */
   async list(siteId: string, locale: string): Promise<GlossaryTermSummary[]> {
-    return WIKI.db
+    const rows = await WIKI.db
       .select({
         id: termsTable.id,
         term: termsTable.term,
@@ -218,13 +218,17 @@ class Glossary {
         aliases: termsTable.aliases,
         category: termsTable.category,
         caseSensitive: termsTable.caseSensitive,
-        autoLink: termsTable.autoLink
+        autoLink: termsTable.autoLink,
+        createdAt: termsTable.createdAt
       })
       .from(termsTable)
       .where(and(eq(termsTable.siteId, siteId), eq(termsTable.locale, locale)))
       .orderBy(sql`lower(${termsTable.term})`, asc(termsTable.term))
+    return rows.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.toTemporalInstant().toString({ smallestUnit: 'millisecond' })
+    }))
   }
-
   /**
    * Whether terms are linked where they occur in page text — `features.glossaryAutoLink`. On unless
    * switched off, as `isEnabled` reads, and nothing at all while the glossary itself is off.

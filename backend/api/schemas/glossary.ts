@@ -93,7 +93,10 @@ export async function registerSchemas(app: FastifyInstance): Promise<void> {
   app.addSchema({
     $id: 'GlossaryTermSummary',
     type: 'object',
-    properties: summaryProperties
+    properties: {
+      ...summaryProperties,
+      createdAt: { type: 'string', format: 'date-time', description: 'When the term was created.' }
+    }
   })
 
   /**
