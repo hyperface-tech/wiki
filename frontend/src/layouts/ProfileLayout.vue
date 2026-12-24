@@ -734,6 +734,65 @@ body.body--dark {
     }
   }
 
+  // -> Every button on these pages: sentence case, 32px, no relief
+  .w-page .w-btn {
+    min-height: 32px;
+    border-radius: 6px;
+    box-shadow: none !important;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  // -> The save row: a hairline above it and quiet buttons, the save one filled
+  .actions-bar {
+    margin-top: 24px;
+    padding: 16px 0 0;
+    border-top: 1px solid #e9ecef;
+    background: none !important;
+
+    @at-root .body--dark & {
+      border-top-color: #3a3a37;
+    }
+
+    &:before,
+    &:after {
+      display: none;
+    }
+
+    .w-btn {
+      min-height: 32px;
+      border: 1px solid #dee2e6;
+      border-radius: 6px;
+      background: none !important;
+      box-shadow: none !important;
+      font-size: 13px;
+      font-weight: 500;
+      text-transform: none;
+      color: #495057 !important;
+
+      @at-root .body--dark & {
+        border-color: #4a4a46;
+        color: rgb(255 255 255 / 0.85) !important;
+      }
+
+      &:hover:not([disabled]) {
+        background-color: rgb(128 128 128 / 0.12) !important;
+      }
+
+      &:last-child {
+        border-color: #1c7ed6;
+        background-color: #1c7ed6 !important;
+        color: #fff !important;
+
+        &:hover:not([disabled]) {
+          background-color: #1971c2 !important;
+        }
+      }
+    }
+  }
+
   // -> Switches without the relief
   .w-toggle,
   .w-toggle * {
