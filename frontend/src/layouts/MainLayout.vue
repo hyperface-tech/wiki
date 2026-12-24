@@ -62,6 +62,22 @@
           :aria-valuemax="SIDEBAR_WIDTH_MAX"
           @pointerdown="startResize"
           @dblclick="resetWidth" />
+        <button
+          v-if="isWideViewport"
+          type="button"
+          class="sidebar-toggle-btn"
+          :class="{ 'is-right': sidebarSide === `right` }"
+          :aria-label="t(`common.sidebar.hide`)"
+          @click="toggleCollapsed">
+          <w-icon
+            :name="
+              sidebarSide === `right`
+                ? `tabler:layout-sidebar-right-collapse`
+                : `tabler:layout-sidebar-left-collapse`
+            "
+            size="18px" />
+          <w-tooltip>{{ t('common.sidebar.hide') }}</w-tooltip>
+        </button>
       </template>
     </w-drawer>
     <!--
@@ -82,6 +98,22 @@
       `.corner-btn`. No margin, so the button is not a disc hovering near the edge of a small screen but
       a piece of the screen's own corner, and every pixel of it is inside the viewport.
     -->
+    <button
+      v-if="showExpandBtn"
+      type="button"
+      class="sidebar-toggle-btn sidebar-toggle-btn--expand"
+      :class="{ 'is-right': sidebarSide === `right` }"
+      :aria-label="t(`common.sidebar.show`)"
+      @click="toggleCollapsed">
+      <w-icon
+        :name="
+          sidebarSide === `right`
+            ? `tabler:layout-sidebar-right-expand`
+            : `tabler:layout-sidebar-left-expand`
+        "
+        size="18px" />
+      <w-tooltip>{{ t('common.sidebar.show') }}</w-tooltip>
+    </button>
     <transition name="corner-btn">
       <div v-if="showSidebarBtn" class="fixed bottom-0 left-0 z-30">
         <w-btn
@@ -213,6 +245,17 @@ exposeChromeHeight(() => siteHeader.value?.$el)
  */
 const isNarrowSidebarOpen = ref(false)
 
+/** Whether the reader has put the sidebar away on a wide viewport; kept in the browser. */
+function storedCollapsed() {
+  try {
+    return localStorage.getItem('sidebarCollapsed') === '1'
+  } catch {
+    return false
+  }
+}
+
+const isSidebarCollapsed = ref(storedCollapsed())
+
 // COMPUTED
 
 /**
@@ -260,7 +303,9 @@ const isSidebarAvailable = computed(() => {
  * closed when its scrim is tapped, and with no listener for that the request went nowhere.
  */
 const isSidebarOpen = computed({
-  get: () => isSidebarAvailable.value && (isWideViewport.value || isNarrowSidebarOpen.value),
+  get: () =>
+    isSidebarAvailable.value &&
+    (isWideViewport.value ? !isSidebarCollapsed.value : isNarrowSidebarOpen.value),
   // -> Only ever reached from the scrim, which exists only while overlaying
   set: (val) => {
     isNarrowSidebarOpen.value = val
@@ -275,6 +320,11 @@ const isSidebarOpen = computed({
 const showSidebarBtn = computed(() => {
   return isSidebarAvailable.value && !isWideViewport.value && !isNarrowSidebarOpen.value
 })
+
+/** The way back on a wide viewport, where the sidebar was put away. */
+const showExpandBtn = computed(
+  () => isSidebarAvailable.value && isWideViewport.value && isSidebarCollapsed.value
+)
 
 const isSidebarMini = computed(() => {
   return ['hide', 'hideExact'].includes(pageStore.navigationMode) || !pageStore.navigationId
@@ -353,7 +403,7 @@ const sidebarSide = computed(() => siteStore.sidebarSide(commonStore.locale))
 const scrollerAnchorX = computed(() => {
   // -> No separate test for `sidebarPosition === 'off'`: that IS `sideNavIsDisabled`, which
   //    `isSidebarAvailable` already asks
-  if (!isWideViewport.value || !isSidebarAvailable.value) {
+  if (!isWideViewport.value || !isSidebarAvailable.value || isSidebarCollapsed.value) {
     return null
   }
   return sidebarSide.value === 'right' ? '100%' : `${sidebarWidth.value}px`
@@ -380,6 +430,15 @@ watch(
 
 // METHODS
 
+function toggleCollapsed() {
+  isSidebarCollapsed.value = !isSidebarCollapsed.value
+  try {
+    localStorage.setItem('sidebarCollapsed', isSidebarCollapsed.value ? '1' : '0')
+  } catch {
+    // -> Not remembered, still toggled
+  }
+}
+
 function openSidebar() {
   isNarrowSidebarOpen.value = true
 }
@@ -389,6 +448,49 @@ function openSidebar() {
 // -> The drag handle on the sidebar's inner edge: a thin strip that shows a blue line on hover
 .w-drawer.bg-sidebar:not(.w-drawer--overlay) {
   position: relative;
+}
+
+.sidebar-toggle-btn {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #868e96;
+  cursor: pointer;
+  transition:
+    background-color 0.15s var(--ease-standard),
+    color 0.15s var(--ease-standard);
+
+  &.is-right {
+    right: auto;
+    left: 8px;
+  }
+
+  &:hover {
+    background-color: rgb(128 128 128 / 0.16);
+    color: inherit;
+  }
+
+  // -> Put away: a fixed opener under the header, on the edge the sidebar was on
+  &--expand {
+    position: fixed;
+    top: 52px;
+    right: auto;
+    left: 8px;
+
+    &.is-right {
+      right: 8px;
+      left: auto;
+    }
+  }
 }
 
 .sidebar-resize-handle {

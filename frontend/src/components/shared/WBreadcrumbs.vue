@@ -1,26 +1,31 @@
 <template>
   <nav class="w-breadcrumbs" :aria-label="ariaLabel">
-    <ol class="flex flex-wrap items-center gap-2">
+    <ol class="flex min-w-0 flex-nowrap items-center gap-2">
       <template v-for="(item, idx) of items" :key="item.key ?? idx">
-        <li class="flex items-center" :style="idx < items.length - 1 ? activeStyle : null">
+        <li
+          class="flex items-center"
+          :class="idx === items.length - 1 ? 'min-w-0' : 'min-w-0 shrink-[3]'"
+          :style="idx < items.length - 1 ? activeStyle : null">
           <component
             :is="item.to ? 'router-link' : 'span'"
             :to="item.to"
             :aria-label="item.ariaLabel"
             :aria-current="idx === items.length - 1 ? 'page' : undefined"
-            class="w-breadcrumbs__el relative inline-flex items-center text-inherit no-underline">
+            class="w-breadcrumbs__el relative inline-flex min-w-0 items-center text-inherit no-underline">
             <w-icon
               v-if="item.icon"
               :name="item.icon"
               class="w-breadcrumbs__el-icon"
               :class="item.label ? 'me-2' : ''" />
-            <span v-if="item.label">{{ item.label }}</span>
+            <span v-if="item.label" class="truncate max-w-[16rem]" :title="item.label">{{
+              item.label
+            }}</span>
             <w-tooltip v-if="item.tooltip">{{ item.tooltip }}</w-tooltip>
           </component>
         </li>
         <li
           v-if="idx < items.length - 1"
-          class="w-breadcrumbs__separator flex items-center"
+          class="w-breadcrumbs__separator flex shrink-0 items-center"
           :style="separatorStyle"
           aria-hidden="true">
           <slot name="separator">{{ separator }}</slot>
