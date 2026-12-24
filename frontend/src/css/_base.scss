@@ -888,3 +888,46 @@ body.body--dark:not(.body--header-light) {
     color: rgb(255 255 255 / 0.85);
   }
 }
+
+// ------------------------------------------------------------------
+// @MENTIONS -- a person named in a comment, as Confluence draws them
+// ------------------------------------------------------------------
+//
+// A soft blue chip for anybody; the reader's own mention is filled, so it stands out in a long thread.
+
+.comment-mention {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  background-color: #e7f5ff;
+  color: #1971c2 !important;
+  font-weight: 500;
+  text-decoration: none !important;
+
+  &:hover {
+    background-color: #d0ebff;
+  }
+
+  &.is-me {
+    background-color: #1c7ed6;
+    color: #fff !important;
+
+    &:hover {
+      background-color: #1971c2;
+    }
+  }
+
+  @at-root .body--dark & {
+    background-color: rgb(77 171 247 / 0.16);
+    color: #74c0fc !important;
+
+    &:hover {
+      background-color: rgb(77 171 247 / 0.28);
+    }
+
+    &.is-me {
+      background-color: #1c7ed6;
+      color: #fff !important;
+    }
+  }
+}
