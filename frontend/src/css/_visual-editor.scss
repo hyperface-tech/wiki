@@ -1315,8 +1315,9 @@
 .body--light .editor-visual {
   --visual-page-bg: #fff;
 }
+/* -> The page's own dark, #262624, as the article is read on: $dark is the raised surface above it */
 .body--dark .editor-visual {
-  --visual-page-bg: #{$dark};
+  --visual-page-bg: #262624;
 }
 .body--light .editor-visual,
 .body--dark .editor-visual {
