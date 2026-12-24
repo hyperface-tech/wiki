@@ -167,6 +167,14 @@
           <div class="text-body1 text-grey-7 mt-4">
             {{ canManage ? t('glossary.pickTermManage') : t('glossary.pickTerm') }}
           </div>
+          <w-btn
+            v-if="canManage && !state.forbidden"
+            class="glossary-empty-cta"
+            flat
+            no-caps
+            icon="la:plus"
+            :label="t(`glossary.newTerm`)"
+            @click="newTerm" />
         </div>
 
         <!-- VIEW -->
@@ -180,21 +188,19 @@
             </div>
             <template v-if="canManage">
               <w-btn
+                class="glossary-icon-btn"
                 flat
-                round
                 dense
                 icon="la:pen"
-                color="primary"
                 :aria-label="t(`common.actions.edit`)"
                 @click="editTerm">
                 <w-tooltip>{{ t('common.actions.edit') }}</w-tooltip>
               </w-btn>
               <w-btn
+                class="glossary-icon-btn is-danger"
                 flat
-                round
                 dense
                 icon="la:trash"
-                color="negative"
                 :aria-label="t(`common.actions.delete`)"
                 @click="deleteTerm">
                 <w-tooltip>{{ t('common.actions.delete') }}</w-tooltip>
@@ -231,11 +237,10 @@
                 <w-chip
                   v-for="related of state.term.relatedTerms"
                   :key="related.id"
+                  class="glossary-chip is-link"
                   dense
                   square
                   clickable
-                  color="primary"
-                  text-color="white"
                   :label="related.term"
                   @click="selectTerm(related.id)" />
               </dd>
@@ -273,11 +278,10 @@
               <dt>{{ t('glossary.category') }}</dt>
               <dd class="flex">
                 <w-chip
+                  class="glossary-chip"
                   dense
                   square
                   clickable
-                  color="secondary"
-                  text-color="white"
                   icon="la:tag"
                   :label="state.term.category"
                   @click="showCategory(state.term.category)" />
@@ -1965,7 +1969,7 @@ $glossary-hdr-wrap-max: 899.98px;
   }
 }
 
-/* Flat, as the rest of the app: the header is the page surface with a hairline, the filter a plain field, the buttons quiet, the panes the page colour */
+/* Flat and polished, as the rest of the app: a light header, a quiet term list, a roomy reading pane, plain buttons */
 .glossary {
   @at-root .body--light & {
     background-color: #fff;
@@ -1974,19 +1978,31 @@ $glossary-hdr-wrap-max: 899.98px;
     background-color: #262624;
   }
 
-  > .card-header .w-toolbar {
-    background: none !important;
-    color: inherit !important;
+  // -> HEADER
+  > .card-header {
+    min-height: 60px;
+    border-radius: 0;
+
+    .w-toolbar {
+      background: none !important;
+      color: inherit !important;
+    }
+  }
+
+  .glossary-hdr-title {
+    font-size: 16px;
+    font-weight: 600;
   }
 
   .glossary-search {
+    height: 36px;
     border: 1px solid #dee2e6;
-    background-color: #fff;
+    background-color: #f8f9fa;
     color: #212529;
 
     @at-root .body--dark & {
       border-color: #4a4a46;
-      background-color: #262624;
+      background-color: #2b2b29;
       color: rgb(255 255 255 / 0.85);
     }
 
@@ -2003,18 +2019,19 @@ $glossary-hdr-wrap-max: 899.98px;
     }
   }
 
-  // -> The help icon and the header buttons, readable in both themes
-  > .card-header .w-btn {
-    color: inherit !important;
-    box-shadow: none !important;
-    text-transform: none;
-    font-size: 13px;
-    font-weight: 500;
-  }
-
+  // -> Every header button: sentence case, no relief
+  > .card-header .w-btn,
   > .card-header .w-btn-group,
   > .card-header .w-btn-group * {
     box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  > .card-header .w-btn {
+    color: inherit !important;
+    text-transform: none;
+    font-size: 13px;
+    font-weight: 500;
   }
 
   > .card-header .w-btn-group {
@@ -2022,23 +2039,40 @@ $glossary-hdr-wrap-max: 899.98px;
   }
 
   > .card-header .w-btn-group .w-btn {
-    min-height: 32px;
-    border: 1px solid #dee2e6;
+    min-height: 34px;
+    padding: 0 14px;
+    border: 1px solid #dee2e6 !important;
+    border-bottom-width: 1px !important;
     border-radius: 6px;
     background: none !important;
+    transform: none !important;
 
-    @at-root .body--dark & {
-      border-color: #4a4a46;
+    &::before,
+    &::after {
+      display: none !important;
     }
 
+    @at-root .body--dark & {
+      border-color: #4a4a46 !important;
+    }
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.12) !important;
+    }
+
+    // -> New Term: the one filled button
     &:first-child:not(:last-child) {
-      border-color: #1c7ed6;
+      border-color: #1c7ed6 !important;
       background-color: #1c7ed6 !important;
       color: #fff !important;
+
+      &:hover {
+        background-color: #1971c2 !important;
+      }
     }
   }
 
-  // -> Panes on the page colour, the list set apart by a hairline
+  // -> SIDEBAR
   .glossary-sidebar,
   .glossary-sidebar-inner {
     box-shadow: none !important;
@@ -2053,16 +2087,12 @@ $glossary-hdr-wrap-max: 899.98px;
     }
   }
 
-  .w-page-container {
-    @at-root .body--light & {
-      background-color: #fff !important;
-    }
-    @at-root .body--dark & {
-      background-color: #262624 !important;
-    }
+  .glossary-sidebar-tools {
+    padding: 12px;
   }
 
   .glossary-grouping {
+    width: 100%;
     border: 1px solid #dee2e6;
     border-radius: 6px;
     box-shadow: none !important;
@@ -2073,9 +2103,11 @@ $glossary-hdr-wrap-max: 899.98px;
     }
 
     .w-btn-toggle__segment {
+      flex: 1;
       background: none !important;
       box-shadow: none !important;
       color: inherit !important;
+      font-size: 13px;
 
       &[aria-checked='true'] {
         background-color: #e7f5ff !important;
@@ -2086,6 +2118,164 @@ $glossary-hdr-wrap-max: 899.98px;
           color: #74c0fc !important;
         }
       }
+    }
+  }
+
+  // -> A letter above its terms: small, uppercase, quiet
+  .glossary-group {
+    padding: 14px 20px 4px;
+    background: none !important;
+    color: #868e96 !important;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .glossary-sidebar .w-item {
+    min-height: 34px;
+    margin: 1px 8px;
+    border-radius: 6px;
+    font-size: 14px;
+    transition: background-color 0.15s var(--ease-standard);
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.12);
+    }
+
+    &.glossary-term-active {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+      font-weight: 500;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.16) !important;
+        color: #74c0fc !important;
+      }
+    }
+  }
+
+  // -> READING PANE
+  .w-page-container {
+    @at-root .body--light & {
+      background-color: #fff !important;
+    }
+    @at-root .body--dark & {
+      background-color: #262624 !important;
+    }
+  }
+
+  .glossary-panel {
+    max-width: 720px;
+    margin: 0 auto;
+    padding-top: 36px;
+  }
+
+  .glossary-term-name {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .glossary-term-expansion {
+    margin-top: 2px;
+    color: #868e96;
+    font-size: 15px;
+  }
+
+  .glossary-definition {
+    font-size: 15.5px;
+    line-height: 1.65;
+  }
+
+  .glossary-facts {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid #e9ecef;
+
+    @at-root .body--dark & {
+      border-top-color: #3a3a37;
+    }
+  }
+
+  .glossary-meta {
+    color: #868e96;
+    font-size: 12.5px;
+  }
+
+  .glossary-icon-btn {
+    min-height: 34px !important;
+    min-width: 34px !important;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    background: none !important;
+    box-shadow: none !important;
+    color: #495057 !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+      color: rgb(255 255 255 / 0.85) !important;
+    }
+
+    &:hover {
+      background-color: rgb(128 128 128 / 0.12) !important;
+    }
+
+    &.is-danger {
+      color: #e03131 !important;
+
+      @at-root .body--dark & {
+        color: #ff8787 !important;
+      }
+    }
+  }
+
+  // -> Tags and chips: grey tiles, the linked ones with a blue wash
+  .glossary-chip,
+  .glossary-facts .w-chip {
+    border-radius: 6px;
+    background-color: #f1f3f5 !important;
+    color: #495057 !important;
+
+    @at-root .body--dark & {
+      background-color: rgb(255 255 255 / 0.1) !important;
+      color: rgb(255 255 255 / 0.85) !important;
+    }
+
+    &.is-link {
+      background-color: #e7f5ff !important;
+      color: #1971c2 !important;
+
+      @at-root .body--dark & {
+        background-color: rgb(77 171 247 / 0.16) !important;
+        color: #74c0fc !important;
+      }
+    }
+  }
+
+  // -> Empty state: an icon, a line, one clear button
+  .glossary-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .glossary-empty-cta {
+    margin-top: 16px;
+    min-height: 34px;
+    padding: 0 16px;
+    border: 1px solid #1c7ed6;
+    border-radius: 6px;
+    background-color: #1c7ed6 !important;
+    box-shadow: none !important;
+    color: #fff !important;
+    font-size: 13px;
+    font-weight: 500;
+
+    &:hover {
+      background-color: #1971c2 !important;
     }
   }
 }
