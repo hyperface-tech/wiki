@@ -201,9 +201,10 @@ const offeredEditors = computed(() => {
   }
   const editors = siteStore.activeEditors
   // -> Markdown and Visual are two views of one source: offer the one, and the page can switch inside
-  const offered = editors.includes('visual')
-    ? editors.filter((editor) => editor !== 'markdown')
-    : editors
+  // -> AsciiDoc is not offered for new pages; the ones already written in it stay editable
+  const offered = editors.filter(
+    (editor) => editor !== 'asciidoc' && !(editor === 'markdown' && editors.includes('visual'))
+  )
   return props.only.length > 0 ? offered.filter((editor) => props.only.includes(editor)) : offered
 })
 
