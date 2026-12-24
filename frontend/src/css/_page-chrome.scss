@@ -1076,6 +1076,13 @@ $toc-overlay-max: 749.98px;
   .w-list {
     padding-block: 4px;
   }
+
+  // -> The switch without its relief or glow, as the profile page's
+  .w-toggle,
+  .w-toggle * {
+    box-shadow: none !important;
+    background-image: none !important;
+  }
 }
 
 /* -> What the page is, at the foot of the menu, as Docmost's carries its word count and dates */
