@@ -10,41 +10,38 @@
     -->
     <!-- -> `px-4` only while stacked: beside the avatar this column has the card's width around it, but
             on its own line it starts at the very edge of the screen -->
-    <div class="mt-10 flex flex-wrap gap-6 px-4 sm:px-0">
-      <div class="min-w-60 flex-1 text-center">
-        <w-avatar
-          class="profile-avatar-circ"
-          size="180px"
-          :color="userStore.hasAvatar ? `dark-1` : `primary`"
-          text-color="white"
-          :class="userStore.hasAvatar ? `is-image` : ``">
-          <img v-if="userStore.hasAvatar" :src="`/_user/current/avatar?` + state.assetTimestamp" />
-          <w-icon v-else name="la:user" />
-        </w-avatar>
-      </div>
-      <div v-if="canEdit" class="min-w-60 flex-1 self-center">
-        <div class="text-body1">{{ t('profile.avatarUploadTitle') }}</div>
-        <div class="text-caption">{{ t('profile.avatarUploadHint') }}</div>
-        <div class="mt-4">
+    <div class="profile-avatar-row">
+      <w-avatar
+        class="profile-avatar-circ"
+        size="96px"
+        :color="userStore.hasAvatar ? `dark-1` : `primary`"
+        text-color="white"
+        :class="userStore.hasAvatar ? `is-image` : ``">
+        <img v-if="userStore.hasAvatar" :src="`/_user/current/avatar?` + state.assetTimestamp" />
+        <w-icon v-else name="la:user" />
+      </w-avatar>
+      <div v-if="canEdit" class="min-w-60 flex-1">
+        <div class="profile-avatar-title">{{ t('profile.avatarUploadTitle') }}</div>
+        <div class="profile-avatar-hint">{{ t('profile.avatarUploadHint') }}</div>
+        <div class="profile-avatar-actions">
           <w-btn
+            class="profile-avatar-btn"
             icon="la:upload"
-            unelevated
+            flat
+            no-caps
             :label="t(`profile.uploadNewAvatar`)"
-            color="primary"
             @click="uploadImage" />
-        </div>
-        <div class="mt-4">
           <w-btn
-            class="mr-2"
+            class="profile-avatar-btn"
             icon="la:times"
-            outline
+            flat
+            no-caps
             :label="t(`common.actions.clear`)"
-            color="primary"
             :disable="!userStore.hasAvatar"
             @click="clearImage" />
         </div>
       </div>
-      <div v-else class="min-w-60 flex-1 self-center">
+      <div v-else class="min-w-60 flex-1">
         <div class="text-caption text-negative">{{ t('profile.avatarUploadDisabled') }}</div>
       </div>
     </div>
@@ -183,14 +180,56 @@ async function clearImage() {
 </script>
 
 <style lang="scss">
-.profile-avatar-circ {
-  box-shadow:
-    2px 2px 15px -5px var(--color-primary),
-    -2px -2px 15px -5px var(--color-primary),
-    inset 0 0 2px 8px rgba(255, 255, 255, 0.15);
+.profile-avatar {
+  &-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 24px;
+    margin: 24px 16px 0;
+  }
 
-  &.is-image {
-    box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.1);
+  // -> A plain round picture: no glow, no ring
+  &-circ {
+    box-shadow: none !important;
+  }
+
+  &-title {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  &-hint {
+    margin-top: 2px;
+    font-size: 13px;
+    color: #868e96;
+  }
+
+  &-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  // -> The same quiet bordered buttons the rest of the flat pages use
+  &-btn {
+    min-height: 32px !important;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    background: none !important;
+    box-shadow: none !important;
+    font-size: 13px;
+    font-weight: 500;
+    color: #495057 !important;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+      color: rgb(255 255 255 / 0.85) !important;
+    }
+
+    &:hover:not([disabled]) {
+      background-color: rgb(128 128 128 / 0.12) !important;
+    }
   }
 }
 </style>
