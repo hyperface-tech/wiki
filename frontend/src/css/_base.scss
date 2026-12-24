@@ -899,13 +899,13 @@ body.body--dark:not(.body--header-light) {
   display: inline-block;
   padding: 0 6px;
   border-radius: 4px;
-  background-color: #e7f5ff;
-  color: #1971c2 !important;
+  background-color: #d0ebff;
+  color: #1864ab !important;
   font-weight: 500;
   text-decoration: none !important;
 
   &:hover {
-    background-color: #d0ebff;
+    background-color: #a5d8ff;
   }
 
   &.is-me {
@@ -918,11 +918,11 @@ body.body--dark:not(.body--header-light) {
   }
 
   @at-root .body--dark & {
-    background-color: rgb(77 171 247 / 0.16);
-    color: #74c0fc !important;
+    background-color: rgb(77 171 247 / 0.26);
+    color: #a5d8ff !important;
 
     &:hover {
-      background-color: rgb(77 171 247 / 0.28);
+      background-color: rgb(77 171 247 / 0.4);
     }
 
     &.is-me {
@@ -937,7 +937,7 @@ body.body--dark:not(.body--header-light) {
 .comment-rich-input .comment-mention {
   display: inline;
   padding: 0;
-  box-shadow: 0 0 0 2px #e7f5ff;
+  box-shadow: 0 0 0 2px #d0ebff;
 
   @at-root .body--dark & {
     box-shadow: 0 0 0 2px rgb(77 171 247 / 0.16);
