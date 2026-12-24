@@ -2960,4 +2960,13 @@ $glossary-hdr-wrap-max: 899.98px;
     font-size: 12px;
   }
 }
+
+// -> Only the control's own box takes the focus ring, never the whole field with its label and hint
+.glossary-dialog .w-dialog-panel .w-field,
+.glossary-dialog .w-dialog-panel .w-field:focus-within,
+.glossary-dialog .w-dialog-panel .w-field.w-field--focused {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
 </style>
