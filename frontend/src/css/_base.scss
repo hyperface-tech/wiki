@@ -943,3 +943,89 @@ body.body--dark:not(.body--header-light) {
     box-shadow: 0 0 0 2px rgb(77 171 247 / 0.16);
   }
 }
+
+// ------------------------------------------------------------------
+// PAGE PROPERTIES PANEL -- the same flat fields as the dialogs
+// ------------------------------------------------------------------
+
+.page-properties-dialog {
+  @include flat-form-controls;
+}
+
+// -> The quick-jump rail beside the panel: a small bordered surface, not a black strip
+.floating-sidepanel-quickaccess {
+  padding: 4px 0;
+  border-radius: 8px !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12) !important;
+
+  @at-root .body--light & {
+    background-color: #fff !important;
+    border: 1px solid #dee2e6;
+    color: #495057 !important;
+  }
+  @at-root .body--dark & {
+    background-color: #2b2b29 !important;
+    border: 1px solid #4a4a46;
+    color: rgb(255 255 255 / 0.85) !important;
+  }
+
+  .w-separator {
+    display: none;
+  }
+}
+
+// -> Fields in the properties panel: the label above, the box around the control alone, the hint beneath
+.page-properties-dialog.page-properties-dialog {
+  .w-field.w-field {
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  .w-field-label {
+    position: static !important;
+    display: block;
+    margin-bottom: 4px;
+    transform: none !important;
+    color: #495057;
+    font-size: 13px;
+    font-weight: 500;
+
+    @at-root .body--dark & {
+      color: rgb(255 255 255 / 0.75);
+    }
+  }
+
+  .w-field-well,
+  .w-select-trigger {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    background-color: #fff;
+
+    @at-root .body--dark & {
+      border-color: #4a4a46;
+      background-color: #2b2b29;
+    }
+
+    &:focus-within,
+    &:focus-visible {
+      border-color: #339af0;
+      box-shadow: 0 0 0 2px rgb(51 154 240 / 0.25);
+    }
+  }
+
+  .w-select-trigger {
+    gap: 8px;
+  }
+
+  .w-field-help {
+    margin-top: 4px;
+    color: #868e96;
+    font-size: 12px;
+  }
+}
